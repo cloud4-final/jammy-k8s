@@ -1,0 +1,23 @@
+{{- $site := .Values.siteAResources -}}
+{{- if $site.enabled }}
+{{- range $component, $step := dict "archiver" "13" "processor" "12" }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: jammy-egress-{{ $component }}
+  namespace: {{ include "jammy.namespace" $ }}
+  labels:
+    jammy.io/step: {{ $step | quote }}
+spec:
+  {{- required (printf "siteAResources.%sEgress is required" $component) (index $site (printf "%sEgress" $component)) | toYaml | nindent 2 }}
+{{- end }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ required "global.s3.caConfigMap is required" .Values.global.s3.caConfigMap }}
+  namespace: {{ include "jammy.namespace" . }}
+data:
+  {{ .Values.global.s3.caConfigMapKey | quote }}: {{ required "siteAResources.caCertificate is required" $site.caCertificate | toJson }}
+{{- end }}

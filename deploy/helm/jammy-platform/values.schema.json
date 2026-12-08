@@ -17,6 +17,9 @@
           "items": {"type": "string", "minLength": 1},
           "uniqueItems": true
         },
+        "namespace": {"type": "string", "pattern": "^[a-z0-9]([a-z0-9-]*[a-z0-9])?$", "maxLength": 63},
+        "logLevel": {"type": "string", "minLength": 1},
+        "shutdownTimeoutSeconds": {"type": "integer", "minimum": 0, "maximum": 29},
         "siteId": {"type": "string"},
         "pipelineMode": {"enum": ["direct-db", "jetstream"]},
         "existingSecret": {"type": "string"},
@@ -55,7 +58,8 @@
           "type": "object",
           "additionalProperties": false,
           "properties": {
-            "store": {"type": "string", "enum": ["garage", "aws"]}
+            "store": {"type": "string", "enum": ["garage", "aws"]},
+            "region": {"type": "string", "minLength": 1}
           }
         },
         "otlpEndpoint": {"type": "string"},

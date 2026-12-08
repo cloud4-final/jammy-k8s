@@ -3,6 +3,9 @@ global:
     registry: ghcr.io/cloud4-final/jammy-application
     tag: ""
   imagePullSecrets: [ghcr-pull]
+  namespace: jammy
+  logLevel: info
+  shutdownTimeoutSeconds: 25
   siteId: ""
   pipelineMode: jetstream
   existingSecret: ""
@@ -33,13 +36,20 @@ global:
     caConfigMapKey: ca.crt
   # Object store for the archiver only. garage uses the global.s3 endpoint,
   # region, forcePathStyle and caConfigMap. aws ignores those four and uses
-  # AWS S3 in ap-northeast-2 with virtual-hosted-style requests.
+  # AWS S3 in archive.region with virtual-hosted-style requests.
   archive:
     store: garage
+    region: ap-northeast-2
   otlpEndpoint: ""
   monitoringNamespace: monitoring
   environment: production
   writeFence: false
+
+siteAResources:
+  enabled: false
+  archiverEgress: {}
+  processorEgress: {}
+  caCertificate: ""
 
 instruction-api:
   enabled: true
@@ -186,6 +196,8 @@ migrate:
 
 portalWeb:
   enabled: false
+  replicas: 1
+  seccompProfile: RuntimeDefault
   image: ""
   imagePullPolicy: IfNotPresent
   nodeSelector: {}

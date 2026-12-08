@@ -2,5 +2,5 @@ apiVersion: v2
 name: jammy-platform
 description: JAMMY control and data services for direct-db and JetStream deployments
 type: application
-version: 0.1.0
+version: 0.1.1
 appVersion: "0.1.0"

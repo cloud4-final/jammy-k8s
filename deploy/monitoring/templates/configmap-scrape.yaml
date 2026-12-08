@@ -16,7 +16,7 @@ data:
         honor_labels: true
         kubernetes_sd_configs:
           - role: pod
-            namespaces: {names: [jammy]}
+            namespaces: {names: [{{ .Values.appNamespace }}]}
         relabel_configs:
           - source_labels: [__meta_kubernetes_pod_annotation_jammy_io_scrape]
             regex: "true"

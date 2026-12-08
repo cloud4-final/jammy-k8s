@@ -13,7 +13,7 @@ metadata:
     meta.helm.sh/release-name: {{ .Release.Name | quote }}
     meta.helm.sh/release-namespace: {{ .Release.Namespace | quote }}
 spec:
-  replicas: 1
+  replicas: {{ $portal.replicas }}
   selector:
     matchLabels:
       app.kubernetes.io/instance: {{ .Release.Name | quote }}
@@ -26,12 +26,17 @@ spec:
         app.kubernetes.io/component: portal-web
     spec:
       automountServiceAccountToken: false
+      {{- with $portal.seccompProfile }}
+      securityContext:
+        seccompProfile:
+          type: {{ . }}
+      {{- end }}
       {{- with $portal.nodeSelector }}
       nodeSelector: {{ toYaml . | nindent 8 }}
       {{- end }}
       containers:
         - name: portal-web
-          image: {{ required "portalWeb.image is required" $portal.image | quote }}
+          image: {{ include "jammy.image" (dict "root" . "image" "portal-web" "override" $portal.image) | quote }}
           imagePullPolicy: {{ $portal.imagePullPolicy }}
           ports: [{name: http, containerPort: 8080}]
           readinessProbe:

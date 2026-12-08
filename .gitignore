@@ -1,0 +1,5 @@
+*kubeconfig*
+*values*.yaml
+!/deploy/**/*values*.yaml
+*.pem
+.env

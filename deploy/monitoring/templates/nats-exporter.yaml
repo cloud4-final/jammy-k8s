@@ -19,6 +19,11 @@ spec:
         app.kubernetes.io/name: nats-exporter
         app.kubernetes.io/instance: {{ .Release.Name }}
     spec:
+      securityContext:
+        seccompProfile:
+          type: RuntimeDefault
+        runAsNonRoot: true
+        runAsUser: 65534
       affinity:
         nodeAffinity:
           requiredDuringSchedulingIgnoredDuringExecution:
@@ -62,8 +67,19 @@ spec:
             - name: {{ .name }}
               containerPort: {{ .port }}
               protocol: TCP
+          livenessProbe:
+            tcpSocket:
+              port: {{ .name | quote }}
+            initialDelaySeconds: 10
+          readinessProbe:
+            tcpSocket:
+              port: {{ .name | quote }}
+          securityContext:
+            {{- include "monitoring.containerSecurity" . | nindent 12 }}
           resources:
             requests:
               cpu: 20m
               memory: 32Mi
+            limits:
+              {{- toYaml $.Values.natsExporter.limits | nindent 14 }}
         {{- end }}

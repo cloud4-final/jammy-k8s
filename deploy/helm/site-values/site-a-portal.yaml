@@ -1,5 +1,7 @@
 portalWeb:
   enabled: true
+  # Preserve the deployed Pod template. Remove this override in a planned portal rollout.
+  seccompProfile: ""
   nodeSelector:
     kubernetes.io/hostname: app-main
   reports:

@@ -19,6 +19,11 @@ spec:
         app.kubernetes.io/name: postgres-exporter
         app.kubernetes.io/instance: {{ .Release.Name }}
     spec:
+      securityContext:
+        seccompProfile:
+          type: RuntimeDefault
+        runAsNonRoot: true
+        runAsUser: 65534
       affinity:
         nodeAffinity:
           requiredDuringSchedulingIgnoredDuringExecution:
@@ -69,10 +74,21 @@ spec:
               mountPath: /etc/postgres-exporter
               readOnly: true
           {{- end }}
+          livenessProbe:
+            tcpSocket:
+              port: http
+            initialDelaySeconds: 10
+          readinessProbe:
+            tcpSocket:
+              port: http
+          securityContext:
+            {{- include "monitoring.containerSecurity" . | nindent 12 }}
           resources:
             requests:
               cpu: 20m
               memory: 64Mi
+            limits:
+              {{- toYaml $.Values.postgresExporter.limits | nindent 14 }}
         {{- range .Values.postgresExporter.replicaTargets }}
         - name: postgres-{{ .name }}
           image: {{ $.Values.postgresExporter.image | quote }}
@@ -89,10 +105,21 @@ spec:
             - name: {{ .name | quote }}
               containerPort: {{ .port }}
               protocol: TCP
+          livenessProbe:
+            tcpSocket:
+              port: {{ .name | quote }}
+            initialDelaySeconds: 10
+          readinessProbe:
+            tcpSocket:
+              port: {{ .name | quote }}
+          securityContext:
+            {{- include "monitoring.containerSecurity" . | nindent 12 }}
           resources:
             requests:
               cpu: 20m
               memory: 64Mi
+            limits:
+              {{- toYaml $.Values.postgresExporter.limits | nindent 14 }}
         {{- end }}
       {{- if .Values.postgresExporter.customQueries.enabled }}
       volumes:

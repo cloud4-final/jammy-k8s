@@ -20,6 +20,11 @@ spec:
         app.kubernetes.io/name: vm
         app.kubernetes.io/instance: {{ .Release.Name }}
     spec:
+      securityContext:
+        seccompProfile:
+          type: RuntimeDefault
+        # Retain the existing UID for the local-path PVC and its data files.
+        runAsUser: 0
       nodeSelector:
         kubernetes.io/hostname: {{ .Values.nodes.main | quote }}
       containers:
@@ -42,6 +47,14 @@ spec:
             periodSeconds: 10
             timeoutSeconds: 1
             failureThreshold: 3
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: http
+            initialDelaySeconds: 30
+            failureThreshold: 6
+          securityContext:
+            {{- include "monitoring.containerSecurity" . | nindent 12 }}
           resources:
             requests:
               cpu: 100m
