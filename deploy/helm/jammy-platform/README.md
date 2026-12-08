@@ -100,6 +100,8 @@ helm upgrade --install jammy-platform deploy/helm/jammy-platform --namespace jam
 kubectl -n jammy get deployments,pods,services
 ```
 
+The Site A portal overlay also needs the `jammy-platform-portal-web` Secret (`PORTAL_USERS`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`) in `jammy` before this command.
+
 Helm runs the migration Job before install and upgrade. To render instead, pass the same values and flags to `helm template`. Add `--show-only templates/job-migrate.yaml` to render just the Job, or `--set migrate.enabled=false` to render the workloads without the Job. Run the Job and wait for it to complete before applying the workloads.
 
 ## Verification

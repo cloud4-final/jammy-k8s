@@ -83,7 +83,8 @@ export KUBECONFIG=~/.kube/jammy-site-a.yaml
        archiverEgress: $archiver[0].spec,
        processorEgress: $processor[0].spec,
        caCertificate: $ca[0].data["ca.crt"]
-     }} else error("Site A resource lookup failed") end' > ~/site-A-platform-resources-values.yaml
+     }} else error("Site A resource lookup failed") end' > ~/site-A-platform-resources-values.yaml.tmp &&
+    mv ~/site-A-platform-resources-values.yaml.tmp ~/site-A-platform-resources-values.yaml
 )
 ```
 
@@ -172,7 +173,7 @@ helm rollback jammy-platform <N> -n jammy --server-side=false --timeout 10m
 
 - Site A는 배포와 같이 `dispatcher`를 0으로 줄인 뒤 rollback하고 1로 되돌립니다.
 - `helm rollback`은 Secret과 DB schema를 되돌리지 않습니다. schema는 8을 유지합니다.
-- chart `0.1.1`로 Site A 리소스 세 개를 편입한 뒤 그보다 이전 revision으로 rollback하면 Helm이 `jammy-egress-archiver`, `jammy-egress-processor`, `s3-main-ca`를 삭제할 수 있습니다(미검증). rollback 전에 `--dry-run=server`로 확인하고, rollback 후 없으면 보관한 값으로 다시 만듭니다.
+- chart `0.1.1`로 Site A 리소스 세 개를 편입한 뒤 그보다 이전 revision으로 rollback하면 Helm이 `jammy-egress-archiver`, `jammy-egress-processor`, `s3-main-ca`를 삭제할 수 있습니다(미검증). rollback dry-run은 삭제 대상을 알려주지 않으므로 `helm get manifest jammy-platform -n jammy --revision <N>`과 현재 manifest를 비교하고, rollback 후 없으면 보관한 값으로 다시 만듭니다.
 
 ## 모니터링 확인
 
