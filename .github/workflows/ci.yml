@@ -130,6 +130,12 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Install shellcheck v0.11.0
+        run: |
+          cd "$RUNNER_TEMP"
+          curl -fsSL -O https://github.com/koalaman/shellcheck/releases/download/v0.11.0/shellcheck-v0.11.0.linux.x86_64.tar.xz
+          tar -xf shellcheck-v0.11.0.linux.x86_64.tar.xz
+          printf '%s\n' "$RUNNER_TEMP/shellcheck-v0.11.0" >> "$GITHUB_PATH"
       - name: Run shellcheck on deploy and ops scripts
         run: find deploy ops -name '*.sh' -print0 | xargs -0 shellcheck
 
