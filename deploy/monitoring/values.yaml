@@ -53,13 +53,6 @@ alloyLogs:
   journald:
     enabled: true
 
-relays:
-  enabled: false
-  legacyLabels: false
-  main: jammy-main.example.invalid
-  a1: jammy-a1.example.invalid
-  a2: jammy-a2.example.invalid
-
 federate:
   nodePort: 0
 

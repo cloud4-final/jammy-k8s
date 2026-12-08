@@ -124,7 +124,6 @@
       ]
     },
     "portal-publisher": {"$ref": "#/definitions/app"},
-    "plantsim": {"$ref": "#/definitions/app"},
     "evt-relay": {"$ref": "#/definitions/app"},
     "migrate": {"$ref": "#/definitions/app"}
   },

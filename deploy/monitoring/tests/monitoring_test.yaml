@@ -46,7 +46,7 @@ tests:
           path: metadata.name
           value: vm-data
 
-  - it: runs vmagent-a1 on app-a1 without relay URLs by default
+  - it: runs vmagent-a1 on app-a1 with the in-cluster URL by default
     template: vmagent-a1.yaml
     asserts:
       - equal:
@@ -64,34 +64,13 @@ tests:
       - contains:
           path: spec.template.spec.containers[0].args
           content: -remoteWrite.url=http://vm:8428/api/v1/write
-      - notContains:
-          path: spec.template.spec.containers[0].args
-          content: -remoteWrite.url=http://jammy-main.example.invalid:8429/api/v1/write
       - contains:
           path: spec.template.spec.containers[0].env
           content:
             name: VM_remoteWrite_label
             value: run_id=idle,arm=none
 
-  - it: adds exactly the in-cluster, main relay, and a1 relay URLs when enabled
-    template: vmagent-a1.yaml
-    set:
-      relays.enabled: true
-    asserts:
-      - equal:
-          path: spec.template.spec.containers[0].args
-          value:
-            - -envflag.enable
-            - -envflag.prefix=VM_
-            - -promscrape.config=/etc/vmagent/scrape.yml
-            - -remoteWrite.url=http://vm:8428/api/v1/write
-            - -remoteWrite.url=http://jammy-main.example.invalid:8429/api/v1/write
-            - -remoteWrite.url=http://jammy-a1.example.invalid:8429/api/v1/write
-            - -remoteWrite.tmpDataPath=/tmp/vmagent
-            - -remoteWrite.maxDiskUsagePerURL=1GB
-            - -httpListenAddr=:8429
-
-  - it: runs vmagent-a2 on app-a2 without relay URLs by default
+  - it: runs vmagent-a2 on app-a2 with the in-cluster URL by default
     template: vmagent-a2.yaml
     asserts:
       - equal:
@@ -109,35 +88,11 @@ tests:
       - contains:
           path: spec.template.spec.containers[0].args
           content: -remoteWrite.url=http://vm:8428/api/v1/write
-      - notContains:
-          path: spec.template.spec.containers[0].args
-          content: -remoteWrite.url=http://jammy-main.example.invalid:8429/api/v1/write
-      - notContains:
-          path: spec.template.spec.containers[0].args
-          content: -remoteWrite.url=http://jammy-a2.example.invalid:8429/api/v1/write
       - contains:
           path: spec.template.spec.containers[0].env
           content:
             name: VM_remoteWrite_label
             value: run_id=idle,arm=none
-
-  - it: adds exactly the in-cluster, main relay, and a2 relay URLs when enabled
-    template: vmagent-a2.yaml
-    set:
-      relays.enabled: true
-    asserts:
-      - equal:
-          path: spec.template.spec.containers[0].args
-          value:
-            - -envflag.enable
-            - -envflag.prefix=VM_
-            - -promscrape.config=/etc/vmagent/scrape.yml
-            - -remoteWrite.url=http://vm:8428/api/v1/write
-            - -remoteWrite.url=http://jammy-main.example.invalid:8429/api/v1/write
-            - -remoteWrite.url=http://jammy-a2.example.invalid:8429/api/v1/write
-            - -remoteWrite.tmpDataPath=/tmp/vmagent
-            - -remoteWrite.maxDiskUsagePerURL=1GB
-            - -httpListenAddr=:8429
 
   - it: places kube-state-metrics on an app node with a 30 second failure toleration
     template: ksm.yaml
@@ -388,31 +343,6 @@ tests:
         documentSelector:
           path: kind
           value: RoleBinding
-
-  - it: applies legacy labels only to the two external A remote writes
-    template: vmagent-a1.yaml
-    set:
-      relays.enabled: true
-      relays.legacyLabels: true
-    asserts:
-      - equal:
-          path: spec.template.spec.containers[0].args[6]
-          value: -remoteWrite.urlRelabelConfig=/etc/vmagent/legacy-local.yml
-      - equal:
-          path: spec.template.spec.containers[0].args[7]
-          value: -remoteWrite.urlRelabelConfig=/etc/vmagent/legacy-relay.yml
-      - equal:
-          path: spec.template.spec.containers[0].args[8]
-          value: -remoteWrite.urlRelabelConfig=/etc/vmagent/legacy-relay.yml
-
-  - it: preserves canonical labels on B
-    template: configmap-scrape.yaml
-    set:
-      site: jammy-b
-      relays.enabled: true
-    asserts:
-      - notExists:
-          path: data["legacy-relay.yml"]
 
   - it: mounts replica DSNs from the same Secret and exposes independent scrape ports
     template: postgres-exporter.yaml

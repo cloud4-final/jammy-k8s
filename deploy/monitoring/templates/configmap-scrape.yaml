@@ -1,7 +1,4 @@
 {{- $obs := .Values.obs | default dict -}}
-{{- if and .Values.relays.legacyLabels (ne .Values.site "jammy-a") }}
-{{- fail "relays.legacyLabels is supported only for Site A overlap" }}
-{{- end }}
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -11,18 +8,6 @@ metadata:
     app.kubernetes.io/name: vmagent
     app.kubernetes.io/instance: {{ .Release.Name }}
 data:
-  {{- if and (or .Values.relays.enabled $obs.metricsURL) .Values.relays.legacyLabels }}
-  legacy-local.yml: "[]"
-  legacy-relay.yml: |
-    - action: labeldrop
-      regex: target
-    - if: '{job!="jammy"}'
-      action: labeldrop
-      regex: site
-    - if: '{job="jammy",__name__=~"up|scrape_duration_seconds|scrape_response_size_bytes|scrape_samples_post_metric_relabeling|scrape_samples_scraped|scrape_series_added|scrape_timeout_seconds"}'
-      action: labeldrop
-      regex: site
-  {{- end }}
   scrape.yml: |
     global:
       scrape_interval: 5s

@@ -11,8 +11,8 @@ Live releases on 2026-12-08: Site A `monitoring` revision 8, Site B revision 7.
 
 - Metrics: each vmagent writes to the in-cluster `vm` and, through
   `obs.metricsURL`, directly to VictoriaMetrics on the `jammy-obs` host.
-- Host relays are not used. `relays.enabled` is `false` on both sites.
-  The chart refuses `obs.metricsURL` and `relays.enabled` together.
+- Host relays are not used, and the chart has no relay option. Values from
+  older releases still carry `relays.*`; the chart ignores those keys.
 - Logs: `alloyLogs.enabled: true` on both sites. The `alloy-logs` DaemonSet runs
   on every node (6 on Site A, 3 on Site B), reads Pod logs in `jammy`,
   `monitoring` and `kube-system` and the journal

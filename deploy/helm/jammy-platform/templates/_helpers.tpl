@@ -97,7 +97,6 @@ tolerations:
   "operator-dashboard" (dict "database" true "http" true "dashboard" true)
   "dispatcher" (dict "database" true)
   "portal-publisher" (dict "database" true "s3" true)
-  "plantsim" (dict "http" true)
   "evt-relay" (dict "database" true "nats" true)
 -}}
 {{- index $services . | toJson -}}
@@ -289,15 +288,12 @@ tolerations:
   {{- $_ := set $env "STAGE_DIR" $stageDir }}
 {{- end }}
 {{- $lease := and (eq $svc "dispatcher") (eq (toString $app.env.LEASE_MODE) "dynamodb") -}}
-{{- $leaderElection := has $svc (list "portal-publisher" "plantsim") -}}
+{{- $leaderElection := has $svc (list "portal-publisher") -}}
 {{- $serviceAccount := "" -}}
 {{- if $leaderElection }}
   {{- $serviceAccount = include "jammy.name" . }}
   {{- $_ := set $env "LEADER_ELECTION" "kubernetes" }}
   {{- $_ := set $env "LEADER_ELECTION_LEASE" (include "jammy.name" .) }}
-  {{- if eq $svc "plantsim" }}
-    {{- $_ := set $env "PLANTSIM_STATE_CONFIGMAP" (include "jammy.name" (dict "root" $root "component" "plantsim-state")) }}
-  {{- end }}
 {{- end }}
 {{- $tolerations := concat (default list $app.tolerations) (list (dict "key" "node.kubernetes.io/not-ready" "operator" "Exists" "effect" "NoExecute" "tolerationSeconds" 30) (dict "key" "node.kubernetes.io/unreachable" "operator" "Exists" "effect" "NoExecute" "tolerationSeconds" 30)) -}}
 {{- $priorityClass := "" -}}
@@ -427,10 +423,6 @@ spec:
             {{- if $leaderElection }}
             - name: POD_NAMESPACE
               valueFrom: {fieldRef: {fieldPath: metadata.namespace}}
-            {{- if eq $svc "plantsim" }}
-            - name: POD_IP
-              valueFrom: {fieldRef: {fieldPath: status.podIP}}
-            {{- end }}
             {{- end }}
             {{- if $database }}
             {{- include "jammy.secretEnv" (dict "key" "DATABASE_URL" "global" $global) | nindent 12 }}

@@ -81,32 +81,29 @@ jobs:
               -schema-location "$schema" "$tmp/$arm.yaml"
           done
 
-          echo "Validating site-a"
-          helm template jammy-platform "$chart" --namespace jammy \
-            -f "$chart/values-split.yaml" -f deploy/helm/site-values/site-a.yaml \
-            --set-string global.image.tag=0.1.0-0000000 \
-            --set-string dispatcher.env.PLANT_GATEWAY_URL=http://127.0.0.1:8080 > "$tmp/site-a.yaml"
-          kubeconform -strict -summary -kubernetes-version 1.37.2 \
-            -schema-location "$schema" "$tmp/site-a.yaml"
-
-          echo "Validating site-a-portal"
-          helm template jammy-platform "$chart" --namespace jammy \
-            -f "$chart/values-split.yaml" -f deploy/helm/site-values/site-a.yaml \
+          # Same values files as the README deploy commands; placeholders stand in
+          # for the values read from the live release.
+          validate_site() {
+            local site=$1; shift
+            echo "Validating $site"
+            helm lint --strict "$chart" --namespace jammy "$@"
+            helm template jammy-platform "$chart" --namespace jammy "$@" > "$tmp/$site.yaml"
+            kubeconform -strict -summary -kubernetes-version 1.37.2 \
+              -schema-location "$schema" "$tmp/$site.yaml"
+          }
+          validate_site site-a \
+            -f deploy/helm/site-values/site-a.yaml \
             -f deploy/helm/site-values/site-a-portal.yaml \
             --set-string global.image.tag=0.1.0-0000000 \
-            --set-string dispatcher.env.PLANT_GATEWAY_URL=http://127.0.0.1:8080 \
             --set-string global.s3.endpoint=http://127.0.0.1:8333 \
-            --set-string portalWeb.image=ghcr.io/cloud4-final/jammy-application/portal-web:0.1.0-0000000 > "$tmp/site-a-portal.yaml"
-          kubeconform -strict -summary -kubernetes-version 1.37.2 \
-            -schema-location "$schema" "$tmp/site-a-portal.yaml"
-
-          echo "Validating site-b"
-          helm template jammy-platform "$chart" --namespace jammy \
-            -f "$chart/values-mvp.yaml" -f deploy/helm/site-values/site-b.yaml \
+            --set-string dispatcher.env.PLANT_GATEWAY_URL=http://127.0.0.1:8080 \
+            --set-string portalWeb.image=ghcr.io/cloud4-final/jammy-application/portal-web:0.1.0-0000000 \
+            --set-string "migrate.env.PGOPTIONS=-c lock_timeout=3000 -c statement_timeout=10000" \
+            --set-string migrate.env.PGCONNECT_TIMEOUT=3
+          validate_site site-b \
+            -f deploy/helm/site-values/site-b.yaml \
             --set-string global.image.tag=0.1.0-0000000 \
-            --set-string dispatcher.env.PLANT_GATEWAY_URL=http://127.0.0.1:8080 > "$tmp/site-b.yaml"
-          kubeconform -strict -summary -kubernetes-version 1.37.2 \
-            -schema-location "$schema" "$tmp/site-b.yaml"
+            --set-string dispatcher.env.PLANT_GATEWAY_URL=http://127.0.0.1:8080
       - name: Lint and schema-validate monitoring chart
         run: |
           set -euo pipefail

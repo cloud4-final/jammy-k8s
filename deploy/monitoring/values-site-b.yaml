@@ -1,16 +1,10 @@
-# Offline B candidate values; verify all relay routes and DB grants before any apply.
+# Offline B candidate values; verify DB grants before any apply.
 site: jammy-b
 
 nodes:
   main: app-b1
   a1: app-b1
   a2: app-b2
-
-relays:
-  enabled: false
-  main: jammy-b1
-  a1: jammy-b2
-  a2: jammy-b2
 
 natsExporter:
   targets:

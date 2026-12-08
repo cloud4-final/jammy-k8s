@@ -11,4 +11,4 @@ global:
 dispatcher:
   env:
     LEASE_MODE: disabled
-    PLANT_GATEWAY_URL: http://plantsim:8080
+    PLANT_GATEWAY_URL: http://plant-gateway.test.invalid:8080
