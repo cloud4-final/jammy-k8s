@@ -25,12 +25,15 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 0
       - uses: azure/setup-helm@9bc31f4ebc9c6b171d7bfbaa5d006ae7abdb4310 # v5.0.1
         with:
           version: v4.3.2
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version: '1.27.4'
+      - name: Scan Git history for secrets
+        run: go run github.com/zricethezav/gitleaks/v8@v8.30.1 git --redact
       - name: Lint GitHub Actions workflow
         run: go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.12 .github/workflows/ci.yml
       - name: Install pinned Helm test tools
@@ -94,6 +97,7 @@ jobs:
           validate_site site-a \
             -f deploy/helm/site-values/site-a.yaml \
             -f deploy/helm/site-values/site-a-portal.yaml \
+            -f "$chart/tests/site-a-resources-values.yaml" \
             --set-string global.image.tag=0.1.0-0000000 \
             --set-string global.s3.endpoint=http://127.0.0.1:8333 \
             --set-string dispatcher.env.PLANT_GATEWAY_URL=http://127.0.0.1:8080 \

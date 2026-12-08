@@ -2,7 +2,7 @@ apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
   name: monitoring-admin-scrape
-  namespace: jammy
+  namespace: {{ .Values.appNamespace }}
   labels:
     app.kubernetes.io/name: jammy-monitoring
     app.kubernetes.io/instance: {{ .Release.Name }}

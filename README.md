@@ -68,6 +68,25 @@ Helm `v4.3.2`와 `jq`가 필요합니다. 저장소 루트에서 bash 또는 zsh
 
 ### jammy-platform (Site A)
 
+Site A의 NetworkPolicy 두 개와 Garage CA는 인계용 values 파일에 따로 보관합니다. 기존 클러스터에서 파일을 만들 때는 아래 명령을 사용하고, 새 클러스터에서는 보관한 파일을 사용합니다.
+
+```sh
+export KUBECONFIG=~/.kube/jammy-site-a.yaml
+(
+  umask 077
+  jq -en \
+    --slurpfile archiver <(kubectl -n jammy get networkpolicy jammy-egress-archiver -o json) \
+    --slurpfile processor <(kubectl -n jammy get networkpolicy jammy-egress-processor -o json) \
+    --slurpfile ca <(kubectl -n jammy get configmap s3-main-ca -o json) \
+    'if $archiver[0].spec and $processor[0].spec and $ca[0].data["ca.crt"]
+     then {siteAResources: {
+       archiverEgress: $archiver[0].spec,
+       processorEgress: $processor[0].spec,
+       caCertificate: $ca[0].data["ca.crt"]
+     }} else error("Site A resource lookup failed") end' > ~/site-A-platform-resources-values.yaml
+)
+```
+
 ```sh
 export KUBECONFIG=~/.kube/jammy-site-a.yaml
 LIVE=$(helm get values jammy-platform -n jammy -o json)
@@ -75,6 +94,7 @@ IMAGE_TAG=$(jq -r '.global.image.tag' <<<"$LIVE")   # 새 버전을 배포할 �
 ARGS=(deploy/helm/jammy-platform -n jammy
   -f deploy/helm/site-values/site-a.yaml
   -f deploy/helm/site-values/site-a-portal.yaml
+  -f ~/site-A-platform-resources-values.yaml
   --set-string "global.image.tag=$IMAGE_TAG"
   --set-string "global.s3.endpoint=$(jq -r '.global.s3.endpoint' <<<"$LIVE")"
   --set-string "dispatcher.env.PLANT_GATEWAY_URL=$(jq -r '.dispatcher.env.PLANT_GATEWAY_URL' <<<"$LIVE")"
@@ -83,14 +103,16 @@ ARGS=(deploy/helm/jammy-platform -n jammy
   --set-string "migrate.env.PGCONNECT_TIMEOUT=3")
 ```
 
-적용 전에 비교합니다. `IMAGE_TAG`를 바꾸지 않았다면 차이는 migrate hook Job(`jammy-platform-migrate`)과 빈 줄뿐이어야 합니다. `portal-web`이 지워지거나 archiver의 `S3_ENDPOINT`가 빠지는 diff가 있으면 중단합니다.
+적용 전에 비교합니다. `0.1.1` 첫 갱신에서 Helm manifest에는 Site A 리소스 세 개가 추가되고 archiver 두 개의 `JS_MAX_BYTES`가 제거됩니다. 추가 리소스의 `spec`과 CA 데이터가 현재 리소스와 일치하는지 확인합니다. `portal-web`이 지워지거나 archiver의 `S3_ENDPOINT`가 빠지는 diff가 있으면 중단합니다.
 
 ```sh
 diff <(helm get manifest jammy-platform -n jammy) <(helm template jammy-platform "${ARGS[@]}")
 helm template jammy-platform "${ARGS[@]}" | grep -c 'name: jammy-platform-portal-web'   # 4 (Deployment, Service)
 helm template jammy-platform "${ARGS[@]}" | grep -c 'name: S3_ENDPOINT'                 # 4 (archiver-a1, a2, portal-publisher, portal-web)
-helm upgrade jammy-platform "${ARGS[@]}" --server-side=false --dry-run=server >/dev/null && echo OK
+helm upgrade jammy-platform "${ARGS[@]}" --server-side=false --dry-run=server --take-ownership >/dev/null && echo OK
 ```
+
+세 리소스를 Helm에 처음 편입할 때만 `--take-ownership`을 적용 명령에 추가합니다. 기존 release의 dispatcher 설정과 live 설정이 다르면 적용 전에 그 차이를 검토합니다.
 
 적용합니다. Site A의 `dispatcher`는 `LEASE_MODE=disabled`인데 `RollingUpdate`라서 새 Pod와 옛 Pod가 겹치면 명령이 중복될 수 있습니다. 먼저 0으로 줄입니다.
 
@@ -150,6 +172,7 @@ helm rollback jammy-platform <N> -n jammy --server-side=false --timeout 10m
 
 - Site A는 배포와 같이 `dispatcher`를 0으로 줄인 뒤 rollback하고 1로 되돌립니다.
 - `helm rollback`은 Secret과 DB schema를 되돌리지 않습니다. schema는 8을 유지합니다.
+- chart `0.1.1`로 Site A 리소스 세 개를 편입한 뒤 그보다 이전 revision으로 rollback하면 Helm이 `jammy-egress-archiver`, `jammy-egress-processor`, `s3-main-ca`를 삭제할 수 있습니다(미검증). rollback 전에 `--dry-run=server`로 확인하고, rollback 후 없으면 보관한 값으로 다시 만듭니다.
 
 ## 모니터링 확인
 

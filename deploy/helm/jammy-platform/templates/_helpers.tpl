@@ -1,5 +1,5 @@
 {{- define "jammy.namespace" -}}
-{{- if eq .Release.Namespace "default" -}}jammy{{- else -}}{{ .Release.Namespace }}{{- end -}}
+{{- if eq .Release.Namespace "default" -}}{{ .Values.global.namespace }}{{- else -}}{{ .Release.Namespace }}{{- end -}}
 {{- end -}}
 
 {{- define "jammy.name" -}}
@@ -14,11 +14,18 @@ app.kubernetes.io/component: {{ .component | quote }}
 {{- end -}}
 
 {{- define "jammy.image" -}}
+{{- if .override -}}
+  {{- if not (regexMatch "^[^[:space:]]+(:[0-9]+[.][0-9]+[.][0-9]+(-[a-f0-9]{7})?|@sha256:[a-f0-9]{64})$" .override) -}}
+    {{- fail "image override must use a version, version-sha7, or sha256 digest" -}}
+  {{- end -}}
+  {{- .override -}}
+{{- else -}}
 {{- $tag := required "global.image.tag is required" .root.Values.global.image.tag -}}
 {{- if not (regexMatch "^[0-9]+[.][0-9]+[.][0-9]+(-[a-f0-9]{7})?$" $tag) -}}
 {{- fail "global.image.tag must be a version or version-sha7" -}}
 {{- end -}}
 {{- printf "%s/%s:%s" (.root.Values.global.image.registry | trimSuffix "/") .image $tag -}}
+{{- end -}}
 {{- end -}}
 
 {{- define "jammy.security" -}}
@@ -248,7 +255,7 @@ tolerations:
   {{- else }}
     {{- $_ := unset $env "S3_ENDPOINT" }}
   {{- end }}
-  {{- $_ := set $env "S3_REGION" (ternary "ap-northeast-2" $global.s3.region $archiveAws) }}
+  {{- $_ := set $env "S3_REGION" (ternary $global.archive.region $global.s3.region $archiveAws) }}
   {{- $_ := set $env "S3_FORCE_PATH_STYLE" (ternary false $global.s3.forcePathStyle $archiveAws) }}
   {{- if $s3Ca }}
     {{- $_ := set $env "AWS_CA_BUNDLE" "/var/run/jammy/s3-ca/ca.crt" }}
@@ -541,7 +548,7 @@ spec:
 
 {{- define "jammy.configData" -}}
 SITE_ID: {{ required "global.siteId is required" .Values.global.siteId | quote }}
-LOG_LEVEL: "info"
-SHUTDOWN_TIMEOUT_SECONDS: "25"
+LOG_LEVEL: {{ .Values.global.logLevel | quote }}
+SHUTDOWN_TIMEOUT_SECONDS: {{ .Values.global.shutdownTimeoutSeconds | quote }}
 OTEL_EXPORTER_OTLP_ENDPOINT: {{ .Values.global.otlpEndpoint | quote }}
 {{- end -}}

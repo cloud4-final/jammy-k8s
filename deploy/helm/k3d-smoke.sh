@@ -4,14 +4,14 @@ set -euo pipefail
 root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)
 cd "$root"
 chart=deploy/helm/jammy-platform
-compose_dir=deploy/compose
+compose_dir=${COMPOSE_DIR:-deploy/compose}
 registry=ghcr.io/cloud4-final/jammy-application
 impl=${IMPL:-go}
 tag=${TAG:?Set TAG to the version-sha7 or release tag of the local images}
 plant_gateway_url=${PLANT_GATEWAY_URL:?Set PLANT_GATEWAY_URL to a plant gateway the dispatcher can reach}
 case "$impl" in go|py) ;; *) echo "IMPL must be go or py" >&2; exit 2 ;; esac
 
-[[ -f "$compose_dir/docker-compose.yml" ]] || { echo "T3 Compose stack is missing" >&2; exit 1; }
+[[ -f "$compose_dir/docker-compose.yml" ]] || { echo "T3 Compose stack is missing at $compose_dir (set COMPOSE_DIR)" >&2; exit 1; }
 images=()
 for service in instruction-api dispatcher "ingest-$impl" "processor-$impl" "archiver-$impl" portal-publisher migrate; do
     image="$registry/$service:$tag"

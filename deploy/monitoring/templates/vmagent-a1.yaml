@@ -26,6 +26,12 @@ spec:
         app.kubernetes.io/component: vmagent
         app.kubernetes.io/instance: {{ .Release.Name }}
     spec:
+      securityContext:
+        seccompProfile:
+          type: RuntimeDefault
+        runAsNonRoot: true
+        runAsUser: 65534
+        fsGroup: 65534
       serviceAccountName: vmagent
       nodeSelector:
         kubernetes.io/hostname: {{ .Values.nodes.a1 | quote }}
@@ -70,6 +76,18 @@ spec:
             - name: http
               containerPort: 8429
               protocol: TCP
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: http
+            initialDelaySeconds: 30
+            failureThreshold: 6
+          readinessProbe:
+            httpGet:
+              path: /ready
+              port: http
+          securityContext:
+            {{- include "monitoring.containerSecurity" . | nindent 12 }}
           resources:
             requests:
               cpu: 100m

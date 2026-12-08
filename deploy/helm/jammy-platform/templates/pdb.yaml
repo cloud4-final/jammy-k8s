@@ -1,3 +1,4 @@
+{{/* Keep existing single-replica PDBs during release upgrades. maxUnavailable: 1 permits eviction. */}}
 {{- range $service := list "instruction-api" "operator-dashboard" "dispatcher" "processor" "archiver" "portal-publisher" }}
   {{- if and (index $.Values $service).enabled (not (and (eq $service "archiver") $.Values.archiver.instances)) }}
 ---
@@ -15,4 +16,8 @@
 ---
 {{ include "jammy.pdb" (dict "root" $ "component" (printf "archiver-%s" .name)) }}
   {{- end }}
+{{- end }}
+{{- if and .Values.portalWeb.enabled (gt (int .Values.portalWeb.replicas) 1) }}
+---
+{{ include "jammy.pdb" (dict "root" . "component" "portal-web") }}
 {{- end }}

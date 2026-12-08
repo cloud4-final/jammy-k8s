@@ -1,0 +1,2 @@
+# Historical comment naming Kubernetes Secret objects (no credential value).
+205ee6a16661f8159a8f0788e1e16caff7c4495f:deploy/helm/site-values/site-a.yaml:generic-api-key:3

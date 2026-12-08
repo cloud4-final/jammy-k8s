@@ -1,0 +1,21 @@
+# Non-production fixtures for CI. Keep the actual Site A values outside git.
+siteAResources:
+  caCertificate: "test CA\n"
+  archiverEgress:
+    podSelector:
+      matchLabels: {jammy.io/service: archiver-go}
+    policyTypes: [Egress]
+    egress:
+      - to:
+          - ipBlock: {cidr: 192.0.2.10/32}
+        ports:
+          - {port: 443, protocol: TCP}
+  processorEgress:
+    podSelector:
+      matchLabels: {jammy.io/service: processor-go}
+    policyTypes: [Egress]
+    egress:
+      - to:
+          - ipBlock: {cidr: 192.0.2.20/32}
+        ports:
+          - {port: 5432, protocol: TCP}

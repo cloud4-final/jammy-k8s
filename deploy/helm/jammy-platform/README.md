@@ -87,26 +87,20 @@ Open `http://127.0.0.1:8080` and sign in with an account from `DASHBOARD_USERS`.
 
 ## Install or render
 
-From the repository root:
+From the repository root, use the Site A values and private inputs from the [operating README](../../../README.md#jammy-platform-site-a). For a Site B install, use the [Site B values and arguments](../../../README.md#jammy-platform-site-b).
 
 ```sh
 helm upgrade --install jammy-platform deploy/helm/jammy-platform --namespace jammy \
-  -f deploy/helm/jammy-platform/values-split.yaml -f /path/to/site-values.yaml --wait=watcher
+  -f deploy/helm/site-values/site-a.yaml -f deploy/helm/site-values/site-a-portal.yaml \
+  -f "$HOME/site-A-platform-resources-values.yaml" \
+  --set-string "global.image.tag=$IMAGE_TAG" \
+  --set-string "global.s3.endpoint=$S3_ENDPOINT" \
+  --set-string "dispatcher.env.PLANT_GATEWAY_URL=$PLANT_GATEWAY_URL" \
+  --wait=watcher
 kubectl -n jammy get deployments,pods,services
 ```
 
-Helm runs the migration Job before install and upgrade. Without Helm, allow the Job to complete before applying the app resources. Render the Job and workloads separately:
-
-```sh
-helm template jammy-platform deploy/helm/jammy-platform --namespace jammy \
-  -f deploy/helm/jammy-platform/values-split.yaml -f /path/to/site-values.yaml \
-  --show-only templates/job-migrate.yaml > /tmp/jammy-migrate.yaml
-helm template jammy-platform deploy/helm/jammy-platform --namespace jammy \
-  -f deploy/helm/jammy-platform/values-split.yaml -f /path/to/site-values.yaml \
-  --set migrate.enabled=false > /tmp/jammy-app.yaml
-```
-
-Run the rendered Job and wait for completion before applying `/tmp/jammy-app.yaml`. That file contains the long-running resources; the Job is a separate operation. Set `migrate.enabled: false` when the schema is already managed separately. Use the same arm and site settings for the migration and app renders.
+Helm runs the migration Job before install and upgrade. To render instead, pass the same values and flags to `helm template`. Add `--show-only templates/job-migrate.yaml` to render just the Job, or `--set migrate.enabled=false` to render the workloads without the Job. Run the Job and wait for it to complete before applying the workloads.
 
 ## Verification
 
@@ -122,4 +116,4 @@ for arm in mvp split; do
     kubeconform -strict -summary -kubernetes-version 1.37.2
 done
 ```
- For a local cluster smoke, make the T3 Compose stack and the selected images available in Docker, then run `IMPL=go TAG=<published-tag> PLANT_GATEWAY_URL=<gateway-url> deploy/helm/k3d-smoke.sh`. It starts isolated Compose dependencies and k3d clusters, installs both profiles and waits for all app pods to become Ready. The smoke uses fixture credentials and deletes its own clusters and Compose volumes on exit.
+For a local cluster smoke, make the T3 Compose stack and the selected images available in Docker, then run `COMPOSE_DIR=/path/to/deploy/compose IMPL=go TAG=<published-tag> PLANT_GATEWAY_URL=<gateway-url> deploy/helm/k3d-smoke.sh`. It starts isolated Compose dependencies and k3d clusters, installs both profiles and waits for all app pods to become Ready. The smoke uses fixture credentials and deletes its own clusters and Compose volumes on exit.

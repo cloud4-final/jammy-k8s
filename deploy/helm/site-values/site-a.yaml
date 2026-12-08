@@ -1,6 +1,6 @@
 # Site A (jammy-a) production values for the jammy-platform release in namespace jammy.
 # Reproduces helm release revision 11 (2026-12-03) plus the HA placement changes of 2026-12-05.
-# Secrets stay in Kubernetes: global.existingSecret jammy-platform-secrets, global.s3.existingSecret jammy-meter-s3.
+# Credentials stay in the existing Kubernetes Secrets referenced below.
 # Supply on the command line, never in git:
 #   --set-string global.image.tag=<version-sha7>
 #   --set-string global.s3.endpoint=<live value of global.s3.endpoint>
@@ -28,6 +28,9 @@ global:
     existingSecret: jammy-meter-s3
     caConfigMap: s3-main-ca
     caConfigMapKey: ca.crt
+
+siteAResources:
+  enabled: true
 
 instruction-api:
   replicas: 2
@@ -110,8 +113,6 @@ archiver:
   replicas: 1
   nodeSelector:
     role: ingest
-  env:
-    JS_MAX_BYTES: 5GiB
   instances:
     - name: a1
       stream: raw-a1

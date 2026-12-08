@@ -19,6 +19,11 @@ spec:
         app.kubernetes.io/name: kube-state-metrics
         app.kubernetes.io/instance: {{ .Release.Name }}
     spec:
+      securityContext:
+        seccompProfile:
+          type: RuntimeDefault
+        runAsNonRoot: true
+        runAsUser: 65534
       serviceAccountName: kube-state-metrics
       affinity:
         nodeAffinity:
@@ -49,6 +54,20 @@ spec:
             - name: http
               containerPort: 8080
               protocol: TCP
+            - name: telemetry
+              containerPort: 8081
+              protocol: TCP
+          livenessProbe:
+            httpGet:
+              path: /livez
+              port: http
+            initialDelaySeconds: 10
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: telemetry
+          securityContext:
+            {{- include "monitoring.containerSecurity" . | nindent 12 }}
           resources:
             requests:
               cpu: 20m

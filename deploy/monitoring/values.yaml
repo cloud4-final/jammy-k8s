@@ -1,4 +1,5 @@
 site: jammy-a
+appNamespace: jammy
 
 externalLabels:
   run_id: idle
@@ -26,6 +27,7 @@ ksm:
 
 natsExporter:
   image: natsio/prometheus-nats-exporter:0.20.3
+  limits: {cpu: 250m, memory: 128Mi}
   targets:
     - {name: js-main, port: 7777, url: http://js-main.example.invalid:8222}
     - {name: js-a1, port: 7778, url: http://js-a1.example.invalid:8222}
@@ -33,6 +35,7 @@ natsExporter:
 
 postgresExporter:
   image: quay.io/prometheuscommunity/postgres-exporter:v0.21.1
+  limits: {cpu: 250m, memory: 256Mi}
   dsnSecretName: pg-mon
   dsnSecretKey: DATA_SOURCE_NAME
   primaryNode: ""
