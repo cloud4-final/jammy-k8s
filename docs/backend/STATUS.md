@@ -1,13 +1,15 @@
-# Kubernetes 운영 상태 (2026-12-08 확인)
+# Kubernetes 운영 상태 (2026-12-09 확인)
 
-모든 값은 2026-12-08에 `helm list`, `kubectl get`, 서버 설정 파일을 읽어 확인했습니다. 배포·롤백 명령은 루트 [README.md](../../README.md)에 있습니다.
+release, 이미지, workload는 2026-12-09에 `helm list`, `kubectl get`으로 확인했습니다. 서버 설정 파일의 값은 2026-12-08 확인 기준입니다. 배포·롤백 명령은 루트 [README.md](../../README.md)에 있습니다.
 
 ## Helm release
 
 | Site | `jammy-platform` | `monitoring` | 이미지 tag |
 | --- | --- | --- | --- |
-| A | revision 15 | revision 8 | `0.1.0-ffff718` |
-| B | revision 2 | revision 7 | `0.1.0-ffff718` |
+| A | revision 16 | revision 9 | `0.1.0-8eaac6a` |
+| B | revision 3 | revision 8 | `0.1.0-8eaac6a` |
+
+chart는 두 Site 모두 `0.1.1`입니다. `8eaac6a`는 `jammy-application` `main`이며 모든 서비스가 Go입니다. 예외는 아래 Site A `dispatcher`입니다.
 
 이미지는 `ghcr.io/cloud4-final/jammy-application/<service>:<tag>`입니다. B에는 팀원 release `airflow-b1`(`airflow-test` namespace)도 있습니다. 이 저장소와 관계없습니다.
 
@@ -22,7 +24,7 @@ k3s `v1.37.2+k3s1`, Ubuntu 24.04. app node에는 `jammy.io/role=app` label이 �
 
 ## Workload (`jammy` namespace)
 
-Site A는 Deployment 10개, Pod 16개가 모두 Running입니다.
+Site A는 Deployment 10개, Pod 17개가 모두 Running입니다.
 
 | Deployment | Replica | 비고 |
 | --- | --- | --- |
@@ -33,7 +35,7 @@ Site A는 Deployment 10개, Pod 16개가 모두 Running입니다.
 | `operator-dashboard` | 2 | |
 | `portal-publisher` | 2 | |
 | `portal-web` | 1 | `app-main`에 고정 |
-| `dispatcher` | 1 | `LEASE_MODE=disabled`. 배포 때 0으로 줄인 뒤 올립니다 (README) |
+| `dispatcher` | 2 | 테스트 spec: `jammy-dispatcher-roles-anywhere:1208-amd64`, `LEASE_MODE=dynamodb`. Helm release에는 `replicas=0`으로 기록. upgrade·rollback 뒤 복원합니다 (README) |
 
 Site B는 `instruction-api` 1, `operator-dashboard` 1이 Running이고 `dispatcher`는 대기 상태(replica 0)입니다.
 
@@ -78,4 +80,6 @@ vmagent는 `jammy-obs`의 VictoriaMetrics에 바로 보냅니다(relay 없음). 
 
 ## 알려진 제약
 
+- `jammy-obs`에서 `Watchdog` 외에 `JetStreamConsumerStalled`(`jammy-b`, `b1-history-first-trial` consumer)가 발생 중입니다. `activeAt`은 2026-12-08 13:38 KST이며, 같은 날 23:39(B)·23:41(A) KST `jammy-platform` 배포 전입니다.
+- Site A NetworkPolicy 두 개와 `s3-main-ca`는 Helm 소유이며 `helm.sh/resource-policy=keep`입니다.
 - `kubectl rollout undo`는 쓰지 않습니다. 옛 ReplicaSet이 삭제된 대상을 참조합니다(README 롤백 절).

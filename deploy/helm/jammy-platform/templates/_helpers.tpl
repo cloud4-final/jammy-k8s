@@ -152,7 +152,7 @@ tolerations:
     {{- end }}
   {{- end }}
 {{- end }}
-{{- if and $pipeline (eq $app.impl "go") $app.goMemLimit }}
+{{- if and $pipeline $app.goMemLimit }}
   {{- $_ := set $env "GOMEMLIMIT" $app.goMemLimit }}
 {{- end }}
 {{- $_ := set $env "ADMIN_PORT" $adminPort -}}
@@ -173,9 +173,6 @@ tolerations:
     {{- $_ := set $env "INGEST_STREAM" (required "each ingest instance needs a stream in jetstream mode" .stream) }}
     {{- $js := $app.jetstream }}
     {{- $_ := set $env "JS_REPLICAS" $js.replicas }}
-    {{- if and (or $js.retention $js.discard) (ne $app.impl "go") }}
-      {{- fail "ingest.jetstream retention and discard require ingest.impl=go" }}
-    {{- end }}
     {{- with $js.retention }}
       {{- $_ := set $env "JS_RETENTION" . }}
     {{- end }}
@@ -298,9 +295,6 @@ tolerations:
   {{- $_ := set $env "STAGE_DIR" $stageDir }}
 {{- end }}
 {{- if $dualWrite }}
-  {{- if ne $app.impl "go" }}
-    {{- fail "archiver.secondary.enabled requires the Go archiver" }}
-  {{- end }}
   {{- if and $secondary.existingSecret (eq $secondary.existingSecret (default $global.existingSecret $s3Secret)) }}
     {{- fail "archiver.secondary.existingSecret must differ from the primary S3 Secret" }}
   {{- end }}

@@ -6,14 +6,12 @@ cd "$root"
 chart=deploy/helm/jammy-platform
 compose_dir=${COMPOSE_DIR:-deploy/compose}
 registry=ghcr.io/cloud4-final/jammy-application
-impl=${IMPL:-go}
 tag=${TAG:?Set TAG to the version-sha7 or release tag of the local images}
 plant_gateway_url=${PLANT_GATEWAY_URL:?Set PLANT_GATEWAY_URL to a plant gateway the dispatcher can reach}
-case "$impl" in go|py) ;; *) echo "IMPL must be go or py" >&2; exit 2 ;; esac
 
 [[ -f "$compose_dir/docker-compose.yml" ]] || { echo "T3 Compose stack is missing at $compose_dir (set COMPOSE_DIR)" >&2; exit 1; }
 images=()
-for service in instruction-api dispatcher "ingest-$impl" "processor-$impl" "archiver-$impl" portal-publisher migrate; do
+for service in instruction-api dispatcher ingest-go processor-go archiver-go portal-publisher migrate; do
     image="$registry/$service:$tag"
     docker image inspect "$image" >/dev/null
     images+=("$image")
@@ -116,7 +114,6 @@ run_arm() (
         --set-string global.s3.bucket=jammy-local \
         --set-string "global.s3.endpoint=http://$(container_ip seaweedfs):8333" \
         --set global.s3.forcePathStyle=true \
-        --set-string "ingest.impl=$impl,processor.impl=$impl,archiver.impl=$impl" \
         --set-string "dispatcher.env.PLANT_GATEWAY_URL=$plant_gateway_url" \
         --set-string dispatcher.env.AWS_REGION=ap-northeast-2 \
         --set-string dispatcher.env.AWS_DEFAULT_REGION=ap-northeast-2 \
