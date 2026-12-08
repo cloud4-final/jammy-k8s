@@ -73,8 +73,9 @@ vmagent는 `jammy-obs`의 VictoriaMetrics에 바로 보냅니다(relay 없음). 
 
 - k3s `node-monitor-grace-period=20s`: `cp-main`, `cp-a1`, `cp-a2`, `cp-b2`의 `/etc/rancher/k3s/config.yaml`에 `kube-controller-manager-arg`로 설정되어 있습니다.
 - dashboard·portal SSH 로그인 proxy: `jammy-main`의 user systemd unit `jammy-t14-ssh-login.service`가 NodePort 30081, 30082 앞에서 동작합니다. unit 파일은 `~/.config/systemd/user/`에 있습니다.
+- instruction-api `HMAC_KEYS`: Helm 밖에서 만든 Secret `jammy-platform-secrets`에 있습니다. key id는 A·B 모두 `dashboard`, `command-router`(command router용)입니다. Helm upgrade를 해도 유지됩니다.
+- `app-a1`, `app-a2` host 방화벽: `/etc/jammy/lan-fw.nft`(`inet jammy_lan`)의 `forward` chain이 `ct state established,related`를 허용합니다(2026-12-08 변경). 그래서 이 node의 Pod도 `jammy-load` gateway에 접속합니다. 이 파일을 관리하는 Ansible role(`vm-lan-nic`) 반영은 담당자 쪽에서 진행 중입니다.
 
 ## 알려진 제약
 
-- `app-a1`, `app-a2`의 Pod는 `jammy-load` gateway에 접속하지 못합니다(host 방화벽 `forward` chain). `dispatcher`가 `app-main`을 떠나면 제어 명령이 끊깁니다. 방화벽 수정은 담당자에게 요청되어 있습니다.
 - `kubectl rollout undo`는 쓰지 않습니다. 옛 ReplicaSet이 삭제된 대상을 참조합니다(README 롤백 절).
