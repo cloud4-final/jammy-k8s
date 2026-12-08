@@ -1,4 +1,4 @@
-{{- range $service := list "instruction-api" "operator-dashboard" "dispatcher" "processor" "archiver" "portal-publisher" "plantsim" }}
+{{- range $service := list "instruction-api" "operator-dashboard" "dispatcher" "processor" "archiver" "portal-publisher" }}
   {{- $svcValues := index $.Values $service }}
   {{- if and $svcValues.enabled (not (and (eq $service "archiver") $.Values.archiver.instances)) }}
     {{- $svcCfg := default dict $svcValues.service }}

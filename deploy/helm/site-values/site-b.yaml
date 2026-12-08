@@ -52,14 +52,6 @@ dispatcher:
     LEASE_TABLE: jammy-lease
     PLANT_GATEWAY_URL: ""
 
-plantsim:
-  enabled: false
-  replicas: 1
-  priorityClassName: jammy-data
-  nodeSelector:
-    jammy.io/role: app
-  tolerations: []
-
 ingest:
   enabled: false
 processor:

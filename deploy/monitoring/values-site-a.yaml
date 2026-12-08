@@ -1,11 +1,5 @@
 site: jammy-a
 
-# Replace these placeholder hostnames with the site A br-svc DNS names before a live install.
-relays:
-  main: jammy-main.example.invalid
-  a1: jammy-a1.example.invalid
-  a2: jammy-a2.example.invalid
-
 alloyLogs:
   endpoint: http://jammy-main.example.invalid:9428/insert/loki/api/v1/push
 

@@ -130,13 +130,6 @@ portal-publisher:
   env:
     DB_POOL_MAX: "1"
 
-plantsim:
-  enabled: false
-  replicas: 2
-  spread: true
-  nodeSelector:
-    jammy.io/role: app
-
 migrate:
   nodeSelector:
     role: ingest

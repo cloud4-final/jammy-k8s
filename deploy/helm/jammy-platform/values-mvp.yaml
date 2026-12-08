@@ -22,8 +22,6 @@ archiver:
   nodeSelector: {role: main}
 portal-publisher:
   nodeSelector: {role: main}
-plantsim:
-  nodeSelector: {role: main}
 evt-relay:
   nodeSelector: {role: main}
 migrate:

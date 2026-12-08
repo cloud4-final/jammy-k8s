@@ -21,7 +21,7 @@ Provide an overlay outside version control, for example `/path/to/site-values.ya
 | `global.archive.store` | `garage` (default) or `aws`, archiver only. `garage` uses `global.s3.endpoint`, `region`, `forcePathStyle` and `caConfigMap`. `aws` drops `S3_ENDPOINT` and the CA bundle and sets `S3_REGION=ap-northeast-2`, `S3_FORCE_PATH_STYLE=false`. Bucket, prefix and credentials stay in `global.s3`. portal-publisher always uses `global.s3`. |
 | `global.nats.url`, `global.nats.urlSecretKey` | NATS endpoint for JetStream mode, control events, and `evt-relay` in any pipeline mode. Set `global.nats.urlSecretKey` to read `NATS_URL` from a key in `global.existingSecret` instead of plain Helm values (per-instance `ingest.instances[].natsUrlSecretKey` overrides it). Set `global.nats.existingSecret` with key `NATS_CREDS` when credentials are required. |
 | `global.controlEvents.enabled` | Defaults to `false`. Publishes [control events](https://github.com/cloud4-final/jammy-application/blob/main/contracts/CONTROL_EVENTS.md) and requires `global.nats.url` or `global.nats.urlSecretKey` in either pipeline mode. Optional `stream` (default `control-<global.siteId>`), `maxAge` and `maxBytes`. |
-| `dispatcher.env.PLANT_GATEWAY_URL` | Plant gateway base URL. Enable `plantsim` and point the gateway URL at its Service for a simulator deployment. |
+| `dispatcher.env.PLANT_GATEWAY_URL` | Plant gateway base URL. Required by the dispatcher. |
 | `dispatcher.env.LEASE_MODE` | Choose `disabled` or `dynamodb`. DynamoDB mode also requires `LEASE_TABLE` and `LEASE_AUTO_ACQUIRE`. |
 | `dispatcher.env.ALLOCATION_MODE` | Defaults to `proportional`. Set `ranking` to compute the curtailment ranking and allocate in rank order. |
 | `operator-dashboard.enabled` | Defaults to `false`. Enable it with `instruction-api.enabled: true`. |
@@ -35,7 +35,7 @@ The chart supplies the mode, stream names, probe ports, and standard Secret refe
 
 ## Shutdown
 
-Services with an HTTP port (ingest, instruction-api, operator-dashboard, plantsim) sleep 5 seconds in a `preStop` hook so endpoints drain before `SIGTERM`, and use a 35-second termination grace period. Other services keep 30 seconds. `ingest`, per-stream `archiver` instances and `evt-relay` use the `Recreate` strategy. `portal-publisher` and `plantsim` share a Kubernetes Lease per service and roll with `maxSurge: 1` and `maxUnavailable: 0`. When `instruction-api.replicas` is greater than 1, it rolls with `maxSurge: 1` and `maxUnavailable: 0`, and prefers distinct hostnames unless `spread: true` is set.
+Services with an HTTP port (ingest, instruction-api, operator-dashboard) sleep 5 seconds in a `preStop` hook so endpoints drain before `SIGTERM`, and use a 35-second termination grace period. Other services keep 30 seconds. `ingest`, per-stream `archiver` instances and `evt-relay` use the `Recreate` strategy. `portal-publisher` shares a Kubernetes Lease and rolls with `maxSurge: 1` and `maxUnavailable: 0`. When `instruction-api.replicas` is greater than 1, it rolls with `maxSurge: 1` and `maxUnavailable: 0`, and prefers distinct hostnames unless `spread: true` is set.
 
 ## Stream replicas and memory
 
@@ -83,7 +83,7 @@ Use the ClusterIP Service with a local port-forward. The example uses release `j
 kubectl -n jammy port-forward svc/jammy-platform-operator-dashboard 8080:8080
 ```
 
-Open `http://127.0.0.1:8080` and sign in with an account from `DASHBOARD_USERS`. The ranking view is populated by a dispatcher running in `ranking` mode. When plantsim leaves telemetry unchanged after a command, treat the displayed observed reduction as fixture data.
+Open `http://127.0.0.1:8080` and sign in with an account from `DASHBOARD_USERS`. The ranking view is populated by a dispatcher running in `ranking` mode.
 
 ## Install or render
 
@@ -122,4 +122,4 @@ for arm in mvp split; do
     kubeconform -strict -summary -kubernetes-version 1.37.2
 done
 ```
- For a local cluster smoke, make the T3 Compose stack and the selected images available in Docker, then run `IMPL=go TAG=<published-tag> deploy/helm/k3d-smoke.sh`. It starts isolated Compose dependencies and k3d clusters, installs both profiles and waits for all app pods to become Ready. The smoke uses fixture credentials and deletes its own clusters and Compose volumes on exit.
+ For a local cluster smoke, make the T3 Compose stack and the selected images available in Docker, then run `IMPL=go TAG=<published-tag> PLANT_GATEWAY_URL=<gateway-url> deploy/helm/k3d-smoke.sh`. It starts isolated Compose dependencies and k3d clusters, installs both profiles and waits for all app pods to become Ready. The smoke uses fixture credentials and deletes its own clusters and Compose volumes on exit.

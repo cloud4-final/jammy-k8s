@@ -43,8 +43,6 @@ archiver:
   nodeSelector: {role: ingest}
 portal-publisher:
   nodeSelector: {role: ingest}
-plantsim:
-  nodeSelector: {role: ingest}
 evt-relay:
   nodeSelector: {role: control}
   tolerations:

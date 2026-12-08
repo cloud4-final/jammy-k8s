@@ -73,7 +73,6 @@ tests:
       archiver.instances:
         - {name: a1, stream: raw-a1}
         - {name: a2, stream: raw-a2}
-      plantsim.enabled: true
       operator-dashboard.enabled: true
     asserts:
       - contains:
