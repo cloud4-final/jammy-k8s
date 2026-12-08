@@ -65,6 +65,52 @@ With Interest, JetStream can acknowledge a publish even when no durable matches 
 
 By default (`archiver.instances: []`), the chart runs a single `archiver` Deployment subscribed to all `ingest.instances` streams. In `jetstream` mode, set `archiver.instances` (each entry with `name`, `stream`, and optional `nodeSelector` merged over `archiver.nodeSelector`) to run one `archiver-<name>` Deployment (`strategy: Recreate`), Service, and PDB per stream. Every `ingest.instances` stream must be covered exactly once.
 
+## Enable archiver dual write
+
+Use a Go archiver image that supports `ARCHIVE_SECONDARY_ENABLED` and configure
+`global.nats` with a JetStream connection for the secondary queue. Before enabling, confirm the destination
+AWS S3 bucket and region with 홍석현, and obtain AWS credentials authorized to
+write and inspect objects under the destination prefix. The primary Garage
+Secret must already contain both access keys. Enabling dual write exposes those
+keys to the archiver as `S3_PRIMARY_ACCESS_KEY_ID` and
+`S3_PRIMARY_SECRET_ACCESS_KEY`.
+
+Create a dedicated Kubernetes Secret in the release namespace if using AWS
+environment credentials. Store `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY`
+in that Secret and include `AWS_SESSION_TOKEN` for temporary credentials. The
+Secret name must differ from the primary S3 Secret. For another SDK provider
+such as web identity or Roles Anywhere, omit `existingSecret`. The chart does
+not mount the token files, `credential_process` configuration, or helper binary
+that these providers need.
+
+Add the following site override to the release's existing values arguments.
+
+```yaml
+archiver:
+  secondary:
+    enabled: true
+    region: ap-northeast-2
+    bucket: your-archive-bucket
+    existingSecret: archiver-secondary-aws
+```
+
+Leave `endpoint` empty for the AWS regional endpoint and `prefix` empty to
+inherit `global.s3.prefix`. Defaults are `forcePathStyle: false`,
+`storageClass: STANDARD`, `stream: archive-secondary-<site>`,
+`maxBytes: 1GiB`, `cacheBytes: 256MiB`, and `concurrency: 2`. Set
+`cacheBytes: 0` to read objects from primary storage for every secondary upload. Review the
+rendered archiver Deployments before an approved rollout.
+
+After a new object is sealed, confirm that its expected key exists in both
+stores and that `jammy_archiver_secondary_uploads_total{result="ok"}` increases
+for the site. An idempotent replay can increase `result="skipped"`. Check that
+`jammy_archiver_secondary_backlog_messages`,
+`jammy_archiver_secondary_backlog_bytes`, and
+`jammy_archiver_secondary_oldest_age_seconds` stay low or fall after delivery.
+Confirm that `jammy_archiver_secondary_uploads_total{result="failed"}` stays
+flat. The capacity alert compares backlog bytes with
+`jetstream_stream_limit_bytes` for the same `site` and `stream_name`.
+
 ## Operator dashboard
 
 Before enabling the dashboard, add these keys to the Secret named by `global.existingSecret`.

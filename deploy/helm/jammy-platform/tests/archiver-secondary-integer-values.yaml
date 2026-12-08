@@ -1,0 +1,7 @@
+archiver:
+  secondary:
+    enabled: true
+    region: ap-northeast-2
+    bucket: archive-secondary
+    maxBytes: 2147483648
+    cacheBytes: 268435456
