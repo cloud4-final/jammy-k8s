@@ -132,7 +132,7 @@ kubectl -n jammy get deploy
 테스트를 끝내고 Helm `dispatcher`로 돌아갈 때는 `ARGS`에서 `--set dispatcher.replicas=0`을 빼고, 복원 명령은 실행하지 않습니다. `--server-side=false` upgrade는 manifest에 없는 live 전용 필드를 지우지 않으므로, 테스트 Deployment를 지우고 upgrade로 다시 만듭니다. 남는 필드는 env `SQS_QUEUE_URL`, `LEASE_HOLDER`, `LEASE_TABLE`, `LEASE_AUTO_ACQUIRE`, `AWS_*`와 volume·mount `aws-config`(`jammy-aws-config`), `aws-cert`(`jammy-site-a-cert`)입니다. 삭제부터 새 Pod가 뜰 때까지 `dispatcher`는 중단됩니다.
 
 ```sh
-kubectl -n jammy delete deploy/jammy-platform-dispatcher --cascade=foreground --timeout=120s &&
+kubectl -n jammy delete deploy/jammy-platform-dispatcher --ignore-not-found --cascade=foreground --timeout=120s &&
 helm upgrade jammy-platform "${ARGS[@]}" --server-side=false --timeout 10m
 ```
 
@@ -185,7 +185,7 @@ helm upgrade monitoring deploy/monitoring -n monitoring -f ~/monitoring-a-values
 
 ## 롤백
 
-`kubectl rollout undo`는 **사용하지 않습니다**. 남아 있는 옛 ReplicaSet은 삭제한 `jammy-exp`·`plantsim`을 참조하므로, 되돌리면 없는 대상에 접속합니다. `helm rollback`을 사용합니다.
+`kubectl rollout undo`는 **사용하지 않습니다**. 남아 있는 옛 ReplicaSet은 삭제한 `jammy-exp`·`plantsim`을 참조하므로, 되돌리면 없는 대상에 접속합니다. `helm rollback`을 사용합니다. Site A는 마지막 명령을 실행하기 전에 아래 `Site A rollback` 설명을 따릅니다.
 
 ```sh
 export KUBECONFIG=~/.kube/jammy-site-a.yaml
@@ -201,8 +201,27 @@ helm rollback jammy-platform <N> -n jammy --server-side=false --timeout 10m
 | Site B `jammy-platform` | 3 이상만 |
 
 - 더 이전 이미지가 필요하면 rollback 대신 위 배포 명령을 이전 `IMAGE_TAG`로 실행합니다.
-- 테스트 `dispatcher`를 쓰는 동안 Site A를 rollback하면 배포와 같이 직후에 `kubectl replace -f ~/jammy-handover-secrets/site-A-dispatcher-test-restore.yaml`을 실행합니다.
 - `helm rollback`은 Secret과 DB schema를 되돌리지 않습니다. schema는 8을 유지합니다.
+
+### Site A rollback
+
+테스트 `dispatcher`를 쓰는 동안에는 배포와 같은 순서를 씁니다. `<N>`은 release에 `dispatcher.replicas=0`이 기록된 revision만 고릅니다(`helm get values`로 확인). `kubectl diff`에 출력이 있으면 복원 파일을 먼저 갱신합니다. rollback이 실패해도 복원 명령은 실행합니다.
+
+```sh
+kubectl diff -f ~/jammy-handover-secrets/site-A-dispatcher-test-restore.yaml
+helm rollback jammy-platform <N> -n jammy --server-side=false --timeout 10m
+kubectl replace -f ~/jammy-handover-secrets/site-A-dispatcher-test-restore.yaml
+kubectl -n jammy rollout status deploy/jammy-platform-dispatcher
+```
+
+Helm `dispatcher`로 돌아간 뒤에는 `dispatcher`를 0으로 줄인 뒤 rollback하고 1로 되돌립니다. 복원 명령은 실행하지 않습니다.
+
+```sh
+kubectl -n jammy scale deploy/jammy-platform-dispatcher --replicas=0 &&
+kubectl -n jammy wait --for=delete pod -l app.kubernetes.io/component=dispatcher --timeout=120s &&
+helm rollback jammy-platform <N> -n jammy --server-side=false --timeout 10m &&
+kubectl -n jammy scale deploy/jammy-platform-dispatcher --replicas=1
+```
 
 ## 모니터링 확인
 
