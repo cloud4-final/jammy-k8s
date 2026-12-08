@@ -95,18 +95,31 @@ helm upgrade --install jammy-platform deploy/helm/jammy-platform --namespace jam
 kubectl -n jammy get deployments,pods,services
 ```
 
-Helm runs the migration Job before install and upgrade. Allow the Job to complete before starting the app deployments when using Kustomize. Render the Job and workloads separately:
+Helm runs the migration Job before install and upgrade. Without Helm, allow the Job to complete before applying the app resources. Render the Job and workloads separately:
 
 ```sh
 helm template jammy-platform deploy/helm/jammy-platform --namespace jammy \
   -f deploy/helm/jammy-platform/values-split.yaml -f /path/to/site-values.yaml \
   --show-only templates/job-migrate.yaml > /tmp/jammy-migrate.yaml
-make helm-render ARM=split HELM_VALUES=/path/to/site-values.yaml
-kubectl kustomize deploy/helm/rendered/split
+helm template jammy-platform deploy/helm/jammy-platform --namespace jammy \
+  -f deploy/helm/jammy-platform/values-split.yaml -f /path/to/site-values.yaml \
+  --set migrate.enabled=false > /tmp/jammy-app.yaml
 ```
 
-Run the rendered Job and wait for completion before applying the rendered Kustomization. The Kustomization contains the long-running resources; the Job is a separate operation. Set `migrate.enabled: false` when the schema is already managed separately. Use the same arm and site settings for the migration and app renders.
+Run the rendered Job and wait for completion before applying `/tmp/jammy-app.yaml`. That file contains the long-running resources; the Job is a separate operation. Set `migrate.enabled: false` when the schema is already managed separately. Use the same arm and site settings for the migration and app renders.
 
 ## Verification
 
-`make helm-test` runs the unit tests, lints both profiles, and validates the full rendered resources against Kubernetes 1.37.2 schemas. For a local cluster smoke, make the T3 Compose stack and the selected images available in Docker, then run `IMPL=go TAG=<published-tag> deploy/helm/k3d-smoke.sh`. It starts isolated Compose dependencies and k3d clusters, installs both profiles and waits for all app pods to become Ready. The smoke uses fixture credentials and deletes its own clusters and Compose volumes on exit.
+CI (`.github/workflows/ci.yml`) runs the unit tests, lints both profiles, and validates the full rendered resources against Kubernetes 1.37.2 schemas. The same checks locally, with the `helm-unittest` plugin and `kubeconform` installed:
+
+```sh
+helm unittest deploy/helm/jammy-platform
+for arm in mvp split; do
+  helm lint --strict deploy/helm/jammy-platform \
+    -f deploy/helm/jammy-platform/values-$arm.yaml -f deploy/helm/jammy-platform/tests/site-values.yaml
+  helm template jammy-platform deploy/helm/jammy-platform --namespace jammy \
+    -f deploy/helm/jammy-platform/values-$arm.yaml -f deploy/helm/jammy-platform/tests/site-values.yaml |
+    kubeconform -strict -summary -kubernetes-version 1.37.2
+done
+```
+ For a local cluster smoke, make the T3 Compose stack and the selected images available in Docker, then run `IMPL=go TAG=<published-tag> deploy/helm/k3d-smoke.sh`. It starts isolated Compose dependencies and k3d clusters, installs both profiles and waits for all app pods to become Ready. The smoke uses fixture credentials and deletes its own clusters and Compose volumes on exit.
