@@ -1,12 +1,80 @@
-# 애플리케이션·Kubernetes 운영 상태 안내
+# Kubernetes 운영 상태 (2026-12-08 확인)
 
-애플리케이션 및 전체 운영 상태의 정본(Source of Truth)은 [`jammy-application`의 `docs/backend/STATUS.md`](https://github.com/cloud4-final/jammy-application/blob/main/docs/backend/STATUS.md)에서 관리합니다.
+모든 값은 2026-12-08에 `helm list`, `kubectl get`, 서버 설정 파일을 읽어 확인했습니다. 배포·롤백 명령은 루트 [README.md](../../README.md)에 있습니다.
 
-이 저장소에는 해당 문서가 참조하는 Kubernetes 배포·운영 산출물만 보관합니다.
+## Helm release
 
-| 구분 | 경로 |
+| Site | `jammy-platform` | `monitoring` | 이미지 tag |
+| --- | --- | --- | --- |
+| A | revision 15 | revision 8 | `0.1.0-ffff718` |
+| B | revision 2 | revision 7 | `0.1.0-ffff718` |
+
+이미지는 `ghcr.io/cloud4-final/jammy-application/<service>:<tag>`입니다. B에는 팀원 release `airflow-b1`(`airflow-test` namespace)도 있습니다. 이 저장소와 관계없습니다.
+
+## Node
+
+k3s `v1.37.2+k3s1`, Ubuntu 24.04. app node에는 `jammy.io/role=app` label이 있고 taint는 없습니다.
+
+| Site | control-plane | app (`jammy.io/role=app`) |
+| --- | --- | --- |
+| A | `cp-main`, `cp-a1`, `cp-a2` (내장 etcd 3대) | `app-main`, `app-a1`, `app-a2` |
+| B | `cp-b2` (1대, etcd 없음) | `app-b1`, `app-b2` |
+
+## Workload (`jammy` namespace)
+
+Site A는 Deployment 10개, Pod 16개가 모두 Running입니다.
+
+| Deployment | Replica | 비고 |
+| --- | --- | --- |
+| `ingest-a1`, `ingest-a2` | 1, 1 | `app-a1`, `app-a2`에 고정 (`jammy.io/ingest-instance`) |
+| `archiver-a1`, `archiver-a2` | 1, 1 | 위와 같은 node. stream `raw-a1`, `raw-a2` |
+| `processor` | 4 | |
+| `instruction-api` | 2 | spread |
+| `operator-dashboard` | 2 | |
+| `portal-publisher` | 2 | |
+| `portal-web` | 1 | `app-main`에 고정 |
+| `dispatcher` | 1 | `LEASE_MODE=disabled`. 배포 때 0으로 줄인 뒤 올립니다 (README) |
+
+Site B는 `instruction-api` 1, `operator-dashboard` 1이 Running이고 `dispatcher`는 대기 상태(replica 0)입니다.
+
+## NodePort
+
+| Site | Service | NodePort |
+| --- | --- | --- |
+| A | `instruction-api` | 30080 |
+| A | `operator-dashboard` | 30081 |
+| A | `portal-web` | 30082 |
+| A | `ingest-a1`, `ingest-a2` | 31801, 31802 |
+| B | `instruction-api` | 30080 |
+
+## monitoring namespace
+
+| Site | 구성 |
 | --- | --- |
-| Site A / Site B Helm values | [`deploy/helm/site-values/`](../../deploy/helm/site-values/) |
-| k3s grace period 설정·원복 | [`ops/k3s/README.md`](../../ops/k3s/README.md) |
-| Patroni 격리 시험 절차 | [`ops/db/patroni/README.md`](../../ops/db/patroni/README.md) |
-| Task 1~11, 14 시험 증적 이력 | [`docs/history.md`](../history.md) |
+| A | `vm`, `vmagent-a1`, `vmagent-a2`, `kube-state-metrics`, `nats-exporter` 2, `postgres-exporter` 2, `alloy-logs` DaemonSet 6 |
+| B | 같은 구성, `alloy-logs` 3 |
+
+vmagent는 `jammy-obs`의 VictoriaMetrics에 바로 보냅니다(relay 없음). `alloy-logs`는 `jammy-obs`의 VictoriaLogs로 보냅니다. 자세한 내용은 [deploy/monitoring/README.md](../../deploy/monitoring/README.md)에 있습니다.
+
+## 외부 의존
+
+주소 값은 저장소에 두지 않습니다. Secret `jammy-platform-secrets`와 Helm release values에 있습니다.
+
+| 대상 | Site A | Site B | 설정 위치 |
+| --- | --- | --- | --- |
+| PostgreSQL | `db-main`, `db-a1`, `db-a2` (다중 호스트 DSN, `target_session_attrs=read-write`) | `db-b2` | Secret `DATABASE_URL` |
+| NATS JetStream | `js-main`, `js-a1`, `js-a2` | `js-b1` | Secret `NATS_URL`, A는 `NATS_URL_A1`, `NATS_URL_A2`도 |
+| Garage (S3) | `s3-main`, bucket 자격 증명 Secret `jammy-meter-s3` | 사용 안 함 | values `global.s3.endpoint` |
+| `jammy-load` gateway (:8080) | `dispatcher`가 제어 명령 전송 | 같음 (replica 0) | values `dispatcher.env.PLANT_GATEWAY_URL` |
+| `jammy-obs` (Tailscale) | metrics, logs 수신 | 같음 | monitoring values `obs.metricsURL`, `alloyLogs.endpoint` |
+| PostgreSQL exporter DSN | Secret `pg-mon-prod` | Secret `pg-mon-b` | `monitoring` namespace |
+
+## 저장소 밖에서 설정된 값
+
+- k3s `node-monitor-grace-period=20s`: `cp-main`, `cp-a1`, `cp-a2`, `cp-b2`의 `/etc/rancher/k3s/config.yaml`에 `kube-controller-manager-arg`로 설정되어 있습니다.
+- dashboard·portal SSH 로그인 proxy: `jammy-main`의 user systemd unit `jammy-t14-ssh-login.service`가 NodePort 30081, 30082 앞에서 동작합니다. unit 파일은 `~/.config/systemd/user/`에 있습니다.
+
+## 알려진 제약
+
+- `app-a1`, `app-a2`의 Pod는 `jammy-load` gateway에 접속하지 못합니다(host 방화벽 `forward` chain). `dispatcher`가 `app-main`을 떠나면 제어 명령이 끊깁니다. 방화벽 수정은 담당자에게 요청되어 있습니다.
+- `kubectl rollout undo`는 쓰지 않습니다. 옛 ReplicaSet이 삭제된 대상을 참조합니다(README 롤백 절).

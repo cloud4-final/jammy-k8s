@@ -1,42 +1,55 @@
 # Jammy monitoring chart
 
-This independent Helm release moves the in-cluster metrics stack into the
-`monitoring` namespace. It owns VictoriaMetrics, two vmagent collectors, the
-exporters, kube-state-metrics, Alloy log collection, scrape RBAC, the additive
+This independent Helm release runs the in-cluster metrics and log collection in
+the `monitoring` namespace. It owns VictoriaMetrics, two vmagent collectors, the
+exporters, kube-state-metrics, the Alloy log DaemonSet, scrape RBAC, the additive
 admin scrape NetworkPolicy in `jammy`, Services, and their ConfigMaps.
 
-## Cutover defaults
+Live releases on 2026-12-08: Site A `monitoring` revision 8, Site B revision 7.
 
-- `relays.enabled: false` keeps the first install in parity mode. With relays
-  enabled, each vmagent writes to the in-cluster `vm`, the main host relay, and
-  its own node's host relay. Both agents use the same `run_id=idle,arm=none`
-  external labels.
-- `alloyLogs.enabled: false` leaves the new DaemonSet off until log cutover.
-  Its ConfigMap is present and tails from the end when enabled.
+## Current setup
+
+- Metrics: each vmagent writes to the in-cluster `vm` and, through
+  `obs.metricsURL`, directly to VictoriaMetrics on the `jammy-obs` host.
+- Host relays are not used. `relays.enabled` is `false` on both sites.
+  The chart refuses `obs.metricsURL` and `relays.enabled` together.
+- Logs: `alloyLogs.enabled: true` on both sites. The `alloy-logs` DaemonSet runs
+  on every node (6 on Site A, 3 on Site B), reads Pod logs in `jammy`,
+  `monitoring` and `kube-system` and the journal
+  (`alloyLogs.journald.enabled: true`), and pushes to VictoriaLogs on
+  `jammy-obs` (`alloyLogs.endpoint`).
 - `federate.nodePort: 0` omits the optional `vm-federate` NodePort Service.
-  Set it only for a planned compatibility window.
 
-The vm Deployment remains pinned to `app-main` and uses a 10Gi `local-path`
-claim with 30-day retention. Both vmagent Deployments are pinned to their
-matching app node. KSM is one replica; NATS and PostgreSQL exporters use two
-replicas spread across `app-a1` and `app-a2` with 30-second not-ready and
+The vm Deployment is pinned to `nodes.main` and uses a 10Gi `local-path` claim
+with 30-day retention. Each vmagent Deployment is pinned to its matching node
+(`nodes.a1`, `nodes.a2`). KSM is one replica; NATS and PostgreSQL exporters use
+two replicas spread across the `a1` and `a2` nodes with 30-second not-ready and
 unreachable tolerations.
 
-The scrape jobs keep the legacy names `jammy`, `nats`, `postgres`, `vm`,
+| Site | `nodes.main` | `nodes.a1` | `nodes.a2` | Exporter targets |
+| --- | --- | --- | --- | --- |
+| A | `app-main` | `app-a1` | `app-a2` | NATS `js-main`, `js-a1`, `js-a2`; PostgreSQL `db-main` (primary), `db-a1`, `db-a2`; node exporter on db, js and `s3-main`; Garage `s3-main` |
+| B | `app-b1` | `app-b1` | `app-b2` | NATS `js-b1`; PostgreSQL `db-b2`; node exporter on `db-b2`, `js-b1` |
+
+The scrape jobs keep the names `jammy`, `nats`, `postgres`, `vm`,
 `kube-state-metrics`, `kubelet`, and `cadvisor`. Pod discovery is scoped to
 `jammy`. The `vm` job targets `vm:8428`, `vmagent-a1:8429`, and
-`vmagent-a2:8429`; exporter Service names remain `nats-exporter`,
-`postgres-exporter`, and `kube-state-metrics`.
+`vmagent-a2:8429`.
 
-## Site values and Secrets
+## Values and Secrets
 
-`values-site-a.yaml` uses reserved `.example.invalid` hostnames for the three
-host relays, NATS management endpoints, and the existing log relay. Replace
-those placeholders with the site A `br-svc` hostnames before any live install.
-The chart contains no site IPs or credentials. Configure the
-`postgresExporter.dsnSecretName` value to refer to an existing Secret; the
-default is `pg-mon`, key `DATA_SOURCE_NAME`. The chart never renders a Secret
-or a DSN value.
+`values-site-a.yaml` and `values-site-b.yaml` hold placeholder addresses
+(`*.example.invalid`) and are for rendering and tests only. Applying them to a
+live site breaks collection and removes `alloy-logs`. The live values, which
+contain internal addresses, exist only in the Helm releases. Read them with
+`helm get values monitoring -n monitoring` and keep them outside Git. The root
+README lists the handed-over copies and the upgrade commands.
+
+PostgreSQL exporter DSNs come from an existing Secret named by
+`postgresExporter.dsnSecretName` (Site A `pg-mon-prod` with keys
+`DATA_SOURCE_NAME`, `DATA_SOURCE_NAME_A1`, `DATA_SOURCE_NAME_A2`; Site B
+`pg-mon-b` with key `DATA_SOURCE_NAME`). The chart never renders a Secret or a
+DSN value.
 
 ## Render and offline validation
 
@@ -44,14 +57,12 @@ or a DSN value.
 helm lint deploy/monitoring -f deploy/monitoring/values-site-a.yaml
 helm template monitoring deploy/monitoring -n monitoring \
   -f deploy/monitoring/values-site-a.yaml
-HELM_PLUGINS="$HELM_PLUGINS" helm unittest deploy/monitoring
+helm unittest deploy/monitoring
 helm template monitoring deploy/monitoring -n monitoring \
   -f deploy/monitoring/values-site-a.yaml |
   kubeconform -strict -summary
 ```
 
 The helm-unittest suite checks the service and job names, image tags, PVC count,
-Secret references, affinity and spread rules, external labels, optional relay
-URLs, optional NodePort, and alloy cutover behavior. `values-site-a.yaml` is an
-offline placeholder overlay and must not be used for a live installation until
-its hostnames are replaced and the separate live-step checks are approved.
+Secret references, affinity and spread rules, external labels, remote write
+URLs, optional NodePort, and the Alloy DaemonSet.

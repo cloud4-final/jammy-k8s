@@ -1,6 +1,6 @@
 # JAMMY Kubernetes & Operations
 
-JAMMY 플랫폼의 Kubernetes 배포(Helm chart), 모니터링 스택, 운영·복구 스크립트(`ops/`), 운영 문서를 관리하는 저장소입니다.
+JAMMY 플랫폼의 Kubernetes 배포(Helm chart), 모니터링 스택, 운영 문서를 관리하는 저장소입니다.
 
 애플리케이션 소스 코드와 컨테이너 이미지 빌드는 [jammy-application](https://github.com/cloud4-final/jammy-application)에 있습니다.
 
@@ -8,25 +8,31 @@ JAMMY 플랫폼의 Kubernetes 배포(Helm chart), 모니터링 스택, 운영·�
 
 | 경로 | 내용 |
 | --- | --- |
-| `deploy/helm/jammy-platform/` | JAMMY 백엔드 서비스 Helm chart, unit test(`tests/`), 기본 values(`values-mvp.yaml`, `values-split.yaml`) |
+| `deploy/helm/jammy-platform/` | JAMMY 백엔드 서비스 Helm chart, unit test(`tests/`), test·CI용 profile values(`values-mvp.yaml`, `values-split.yaml`, 운영 release는 사용하지 않음) |
 | `deploy/helm/site-values/` | Site A / Site B 배포용 values 오버라이드 (`site-a.yaml`, `site-a-portal.yaml`, `site-b.yaml`) |
 | `deploy/helm/k3d-smoke.sh` | k3d 기반 `jammy-platform` 스모크 테스트 스크립트 (`jammy-application`의 로컬 Compose 의존성과 이미지 필요) |
 | `deploy/monitoring/` | VictoriaMetrics, vmagent, Alloy, kube-state-metrics, exporter Helm chart 및 site values |
-| `ops/` | 운영·복구 스크립트 (`baseline/`, `dataflow/`, `db/`, `k3s/`, `monitoring/`, `requirements/`, `rollback/`, `tests/`) |
-| `docs/history.md` | Task별 시험 증적 이력 (삭제 전 커밋 참조) |
-| `docs/backend/HANDOVER.md` | Kubernetes 인수인계 및 Arm-1(mvp) / Arm-2(split) 설치 절차 |
-| `docs/backend/STATUS.md` | 운영 환경 구성 및 최신 상태 요약 |
+| `docs/backend/STATUS.md` | 운영 중인 구성 한 페이지: release, 이미지, node, NodePort, 외부 의존 |
 
 ## 이미지 태그와 앱 버전의 관계
 
 - 모든 서비스 이미지는 `ghcr.io/cloud4-final/jammy-application/<service>:<tag>` 경로로 발행됩니다.
 - `jammy-platform` 차트의 `appVersion`은 배포 대상 JAMMY 버전(`0.1.0`)을 가리킵니다.
 - 실제 이미지 태그는 `jammy-application`의 `main` 빌드 커밋에서 생성되는 `<version>-<sha7>`(예: `0.1.0-9e59316`) 또는 릴리스 태그를 사용합니다.
-- 배포 시 반드시 `global.image.tag`에 활성 서비스 이미지가 모두 발행된 공통 `<version>-<sha7>` 태그를 명시합니다. 자세한 내용은 [HANDOVER.md](docs/backend/HANDOVER.md#1-이미지와-태그)를 참고하세요.
+- 배포 시 반드시 `global.image.tag`에 활성 서비스 이미지가 모두 발행된 공통 `<version>-<sha7>` 태그를 명시합니다. 현재 운영 tag는 [STATUS.md](docs/backend/STATUS.md)에 있습니다.
 
 ## 클러스터 접근 (kubeconfig)
 
-kubeconfig(`site-A-kubeconfig.yaml`, `site-B-kubeconfig.yaml`)와 SSH 설정(`ssh-config.txt`)은 저장소에 없습니다. 인계 담당자에게 별도로 받습니다.
+아래 파일은 저장소에 없습니다. 인계 담당자에게 별도로 받습니다(인계 담당자 Mac의 `~/jammy-handover-secrets/`). 내부 주소와 자격 증명이 있으므로 **절대 커밋하지 않습니다**.
+
+| 파일 | 내용 |
+| --- | --- |
+| `site-A-kubeconfig.yaml`, `site-B-kubeconfig.yaml` | 거점별 kubeconfig |
+| `ssh-config.txt` | host·VM SSH 설정 |
+| `site-A-jammy-platform-values.yaml`, `site-B-jammy-platform-values.yaml` | `helm get values jammy-platform -n jammy` (2026-12-08, A revision 15, B revision 2) |
+| `site-A-monitoring-values.yaml`, `site-B-monitoring-values.yaml` | `helm get values monitoring -n monitoring` (2026-12-08, A revision 8, B revision 7) |
+
+values 파일은 인계 시점의 사본입니다. 배포 명령은 항상 현재 release에서 values를 다시 읽습니다. cluster를 새로 만들 때 이 사본을 씁니다.
 
 1. `ssh-config.txt` 내용을 `~/.ssh/config`에 넣고 `User`를 본인 계정으로 바꿉니다. VM(`cp-main`, `cp-b2`)은 host를 ProxyJump로 거칩니다.
 2. kubeconfig의 API 주소는 `127.0.0.1:6443`입니다. 두 거점을 같이 쓰도록 로컬 port를 나눕니다.
@@ -56,7 +62,7 @@ KUBECONFIG=~/.kube/jammy-site-b.yaml helm list -A
 
 ## 배포 명령 (운영 중인 release 갱신)
 
-Helm `v4.3.2`와 `jq`가 필요합니다. 저장소 루트에서 bash 또는 zsh로 실행합니다. 새 클러스터 설치의 사전 준비는 [HANDOVER.md](docs/backend/HANDOVER.md)를 따릅니다.
+Helm `v4.3.2`와 `jq`가 필요합니다. 저장소 루트에서 bash 또는 zsh로 실행합니다. 새 클러스터 설치 절차는 [chart README](deploy/helm/jammy-platform/README.md)의 `Install or render` 절에 있습니다.
 
 운영 release는 `values-split.yaml`·`values-mvp.yaml`을 **쓰지 않습니다**. 넣으면 nodeSelector·toleration이 운영과 달라집니다. 내부 주소처럼 저장소에 두지 않는 값은 현재 release에서 읽어 다시 넣습니다. `--server-side=false`는 항상 붙입니다.
 
@@ -144,7 +150,6 @@ helm rollback jammy-platform <N> -n jammy --server-side=false --timeout 10m
 
 - Site A는 배포와 같이 `dispatcher`를 0으로 줄인 뒤 rollback하고 1로 되돌립니다.
 - `helm rollback`은 Secret과 DB schema를 되돌리지 않습니다. schema는 8을 유지합니다.
-- `ops/rollback/site-a-app.sh`는 Pod 수 15를 가정합니다. 현재는 16이므로 `EXPECTED_PODS=16`을 지정합니다.
 
 ## 모니터링 확인
 
@@ -176,5 +181,5 @@ helm unittest deploy/monitoring
 helm lint --strict deploy/helm/jammy-platform -f deploy/helm/jammy-platform/values-mvp.yaml -f deploy/helm/jammy-platform/tests/site-values.yaml
 helm lint --strict deploy/helm/jammy-platform -f deploy/helm/jammy-platform/values-split.yaml -f deploy/helm/jammy-platform/tests/site-values.yaml
 helm lint --strict deploy/monitoring -f deploy/monitoring/values-site-a.yaml
-find deploy ops -name '*.sh' -print0 | xargs -0 shellcheck
+find deploy -name '*.sh' -print0 | xargs -0 shellcheck
 ```
