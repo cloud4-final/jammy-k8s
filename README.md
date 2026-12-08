@@ -108,7 +108,7 @@ ARGS=(deploy/helm/jammy-platform -n jammy
   --set dispatcher.replicas=0)   # 테스트 dispatcher를 쓰는 동안 유지합니다 (아래 설명)
 ```
 
-Site A의 live `dispatcher`는 Helm release와 다른 테스트 spec입니다(`jammy-dispatcher-roles-anywhere:1208-amd64`, replica 2, `LEASE_MODE=dynamodb`). release에는 `dispatcher.replicas=0`으로 기록합니다. upgrade는 live Deployment를 release 값으로 덮어쓰므로, 끝난 직후 `site-A-dispatcher-test-restore.yaml`로 복원합니다. 그 사이에는 `dispatcher`가 중단됩니다(2026-12-09 배포에서 약 23초 이내).
+Site A의 live `dispatcher`는 Helm release와 다른 테스트 spec입니다(`jammy-dispatcher-roles-anywhere:1208-amd64`, replica 2, `LEASE_MODE=dynamodb`). release에는 `dispatcher.replicas=0`으로 기록합니다. upgrade는 live Deployment에서 release manifest에 있는 필드(image, replica, `LEASE_MODE` 등)를 release 값으로 바꾸므로, 끝난 직후 `site-A-dispatcher-test-restore.yaml`로 복원합니다. 그 사이에는 `dispatcher`가 중단됩니다(2026-12-08 23:41 KST Site A 배포에서 약 23초 이내. Site B는 같은 날 23:39 KST에 배포).
 
 적용 전에 비교합니다. `portal-web`이 지워지거나 archiver의 `S3_ENDPOINT`가 빠지는 diff가 있으면 중단합니다. 복원 파일과 live가 다르면(`kubectl diff`에 출력이 있으면) 복원 파일을 먼저 갱신합니다.
 
@@ -129,7 +129,22 @@ kubectl -n jammy rollout status deploy/jammy-platform-dispatcher
 kubectl -n jammy get deploy
 ```
 
-테스트를 끝내고 Helm `dispatcher`로 돌아갈 때는 `ARGS`에서 `--set dispatcher.replicas=0`을 빼고, 복원 명령은 실행하지 않습니다. Helm `dispatcher`는 `LEASE_MODE=disabled`라서 테스트 Pod와 겹치면 명령이 중복될 수 있으므로 upgrade 전에 먼저 0으로 줄입니다. 이후 배포에서도 `RollingUpdate`가 겹치지 않게 같은 순서를 씁니다.
+테스트를 끝내고 Helm `dispatcher`로 돌아갈 때는 `ARGS`에서 `--set dispatcher.replicas=0`을 빼고, 복원 명령은 실행하지 않습니다. `--server-side=false` upgrade는 manifest에 없는 live 전용 필드를 지우지 않으므로, 테스트 Deployment를 지우고 upgrade로 다시 만듭니다. 남는 필드는 env `SQS_QUEUE_URL`, `LEASE_HOLDER`, `LEASE_TABLE`, `LEASE_AUTO_ACQUIRE`, `AWS_*`와 volume·mount `aws-config`(`jammy-aws-config`), `aws-cert`(`jammy-site-a-cert`)입니다. 삭제부터 새 Pod가 뜰 때까지 `dispatcher`는 중단됩니다.
+
+```sh
+kubectl -n jammy delete deploy/jammy-platform-dispatcher --cascade=foreground --timeout=120s &&
+helm upgrade jammy-platform "${ARGS[@]}" --server-side=false --timeout 10m
+```
+
+upgrade 뒤 확인합니다. 두 번째 명령은 아무것도 출력하지 않아야 합니다.
+
+```sh
+kubectl -n jammy rollout status deploy/jammy-platform-dispatcher
+kubectl -n jammy get deploy jammy-platform-dispatcher -o json |
+  jq -r '.spec.template.spec | (.containers[0].env[].name | select(test("^(SQS_QUEUE_URL|LEASE_HOLDER|LEASE_TABLE|LEASE_AUTO_ACQUIRE|AWS_)"))), (.volumes[]?.name | select(startswith("aws-")))'
+```
+
+Helm `dispatcher`는 `LEASE_MODE=disabled`라서 새 Pod와 옛 Pod가 겹치면 명령이 중복될 수 있습니다. 복귀한 뒤의 배포는 먼저 0으로 줄입니다.
 
 ```sh
 kubectl -n jammy scale deploy/jammy-platform-dispatcher --replicas=0 &&

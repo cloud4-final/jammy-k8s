@@ -80,6 +80,6 @@ vmagent는 `jammy-obs`의 VictoriaMetrics에 바로 보냅니다(relay 없음). 
 
 ## 알려진 제약
 
-- `jammy-obs`에서 `Watchdog` 외에 `JetStreamConsumerStalled`(`jammy-b`, `b1-history-first-trial` consumer)가 발생 중입니다. 2026-12-08 배포 전부터 있었습니다.
+- `jammy-obs`에서 `Watchdog` 외에 `JetStreamConsumerStalled`(`jammy-b`, `b1-history-first-trial` consumer)가 발생 중입니다. `activeAt`은 2026-12-08 13:38 KST이며, 같은 날 23:39(B)·23:41(A) KST `jammy-platform` 배포 전입니다.
 - Site A NetworkPolicy 두 개와 `s3-main-ca`는 Helm 소유이며 `helm.sh/resource-policy=keep`입니다.
 - `kubectl rollout undo`는 쓰지 않습니다. 옛 ReplicaSet이 삭제된 대상을 참조합니다(README 롤백 절).
