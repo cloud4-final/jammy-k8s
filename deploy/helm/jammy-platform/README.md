@@ -77,10 +77,10 @@ Before enabling the dashboard, add these keys to the Secret named by `global.exi
 
 The dashboard receives the two dashboard keys as read-only files. The instruction API reads the key map at startup, so restart its Deployment after changing the key map on an existing installation.
 
-Use the ClusterIP Service with a local port-forward. The example uses release `jammy-platform` in namespace `jammy-exp`.
+Use the ClusterIP Service with a local port-forward. The example uses release `jammy-platform` in namespace `jammy`.
 
 ```sh
-kubectl -n jammy-exp port-forward svc/jammy-platform-operator-dashboard 8080:8080
+kubectl -n jammy port-forward svc/jammy-platform-operator-dashboard 8080:8080
 ```
 
 Open `http://127.0.0.1:8080` and sign in with an account from `DASHBOARD_USERS`. The ranking view is populated by a dispatcher running in `ranking` mode. When plantsim leaves telemetry unchanged after a command, treat the displayed observed reduction as fixture data.

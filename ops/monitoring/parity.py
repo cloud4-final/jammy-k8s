@@ -19,7 +19,7 @@ import urllib.request
 from pathlib import Path
 from typing import Any
 
-OLD_NAMESPACE = "jammy-exp-obs"
+OLD_NAMESPACE = ""
 NEW_NAMESPACE = "monitoring"
 OLD_PORT = 18428
 NEW_PORT = 18429
