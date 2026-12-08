@@ -132,8 +132,8 @@ kubectl -n jammy get deploy
 테스트를 끝내고 Helm `dispatcher`로 돌아갈 때는 `ARGS`에서 `--set dispatcher.replicas=0`을 빼고, 복원 명령은 실행하지 않습니다. Helm `dispatcher`는 `LEASE_MODE=disabled`라서 테스트 Pod와 겹치면 명령이 중복될 수 있으므로 upgrade 전에 먼저 0으로 줄입니다. 이후 배포에서도 `RollingUpdate`가 겹치지 않게 같은 순서를 씁니다.
 
 ```sh
-kubectl -n jammy scale deploy/jammy-platform-dispatcher --replicas=0
-kubectl -n jammy wait --for=delete pod -l app.kubernetes.io/component=dispatcher --timeout=120s
+kubectl -n jammy scale deploy/jammy-platform-dispatcher --replicas=0 &&
+kubectl -n jammy wait --for=delete pod -l app.kubernetes.io/component=dispatcher --timeout=120s &&
 helm upgrade jammy-platform "${ARGS[@]}" --server-side=false --timeout 10m
 ```
 
@@ -198,7 +198,7 @@ helm rollback jammy-platform <N> -n jammy --server-side=false --timeout 10m
 ssh <계정>@jammy-obs "curl -s -G http://127.0.0.1:8428/api/v1/query --data-urlencode 'query=up==0'"
 # 수집 대상 수: up==0은 대상이 사라진 경우를 못 잡으므로 같이 봅니다
 ssh <계정>@jammy-obs "curl -s -G http://127.0.0.1:8428/api/v1/query --data-urlencode 'query=count by(site,job)(up)'" | jq -r '.data.result[] | "\(.metric.site) \(.metric.job) \(.value[1])"'
-# 발생 중인 경보: Watchdog 하나만 있어야 정상
+# 발생 중인 경보: Watchdog 하나만 있어야 정상 (기존 JetStreamConsumerStalled는 STATUS.md 알려진 제약 참고)
 ssh <계정>@jammy-obs "curl -s http://127.0.0.1:8880/api/v1/alerts" | jq -r '.data.alerts[] | "\(.state) \(.name)"'
 # Grafana: tunnel을 연 뒤 http://localhost:3000
 ssh -L 3000:127.0.0.1:3000 <계정>@jammy-obs
