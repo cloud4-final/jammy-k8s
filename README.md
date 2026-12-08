@@ -24,39 +24,149 @@ JAMMY 플랫폼의 Kubernetes 배포(Helm chart), 모니터링 스택, 운영·�
 - 실제 이미지 태그는 `jammy-application`의 `main` 빌드 커밋에서 생성되는 `<version>-<sha7>`(예: `0.1.0-9e59316`) 또는 릴리스 태그를 사용합니다.
 - 배포 시 반드시 `global.image.tag`에 활성 서비스 이미지가 모두 발행된 공통 `<version>-<sha7>` 태그를 명시합니다. 자세한 내용은 [HANDOVER.md](docs/backend/HANDOVER.md#1-이미지와-태그)를 참고하세요.
 
-## 배포 명령
+## 클러스터 접근 (kubeconfig)
 
-사전 준비(PostgreSQL, NATS JetStream, S3, Secret 생성 등)는 [HANDOVER.md](docs/backend/HANDOVER.md)를 따릅니다.
+kubeconfig(`site-A-kubeconfig.yaml`, `site-B-kubeconfig.yaml`)와 SSH 설정(`ssh-config.txt`)은 저장소에 없습니다. 인계 담당자에게 별도로 받습니다.
 
-### jammy-platform (Site A — split)
+1. `ssh-config.txt` 내용을 `~/.ssh/config`에 넣고 `User`를 본인 계정으로 바꿉니다. VM(`cp-main`, `cp-b2`)은 host를 ProxyJump로 거칩니다.
+2. kubeconfig의 API 주소는 `127.0.0.1:6443`입니다. 두 거점을 같이 쓰도록 로컬 port를 나눕니다.
 
 ```sh
-helm upgrade --install jammy-platform deploy/helm/jammy-platform \
-  --namespace jammy --create-namespace \
-  -f deploy/helm/jammy-platform/values-split.yaml \
-  -f deploy/helm/site-values/site-a.yaml \
-  --set-string global.image.tag="$IMAGE_TAG" \
-  --set-string dispatcher.env.PLANT_GATEWAY_URL="$PLANT_GATEWAY_URL"
+mkdir -p ~/.kube
+install -m 600 site-A-kubeconfig.yaml ~/.kube/jammy-site-a.yaml
+install -m 600 site-B-kubeconfig.yaml ~/.kube/jammy-site-b.yaml
+kubectl --kubeconfig ~/.kube/jammy-site-a.yaml config set-cluster default --server=https://127.0.0.1:16443
+kubectl --kubeconfig ~/.kube/jammy-site-b.yaml config set-cluster default --server=https://127.0.0.1:26443
 ```
 
-### jammy-platform (Site B — mvp)
+3. 별도 터미널에서 tunnel을 열어 둡니다.
 
 ```sh
-helm upgrade --install jammy-platform deploy/helm/jammy-platform \
-  --namespace jammy --create-namespace \
-  -f deploy/helm/jammy-platform/values-mvp.yaml \
-  -f deploy/helm/site-values/site-b.yaml \
-  --set-string global.image.tag="$IMAGE_TAG" \
-  --set-string dispatcher.env.PLANT_GATEWAY_URL="$PLANT_GATEWAY_URL"
+ssh -N -L 127.0.0.1:16443:127.0.0.1:6443 cp-main   # Site A
+ssh -N -L 127.0.0.1:26443:127.0.0.1:6443 cp-b2     # Site B
+```
+
+4. 확인합니다.
+
+```sh
+KUBECONFIG=~/.kube/jammy-site-a.yaml helm list -A
+KUBECONFIG=~/.kube/jammy-site-a.yaml kubectl -n jammy get deploy
+KUBECONFIG=~/.kube/jammy-site-b.yaml helm list -A
+```
+
+## 배포 명령 (운영 중인 release 갱신)
+
+Helm `v4.3.2`와 `jq`가 필요합니다. 저장소 루트에서 bash 또는 zsh로 실행합니다. 새 클러스터 설치의 사전 준비는 [HANDOVER.md](docs/backend/HANDOVER.md)를 따릅니다.
+
+운영 release는 `values-split.yaml`·`values-mvp.yaml`을 **쓰지 않습니다**. 넣으면 nodeSelector·toleration이 운영과 달라집니다. 내부 주소처럼 저장소에 두지 않는 값은 현재 release에서 읽어 다시 넣습니다. `--server-side=false`는 항상 붙입니다.
+
+### jammy-platform (Site A)
+
+```sh
+export KUBECONFIG=~/.kube/jammy-site-a.yaml
+LIVE=$(helm get values jammy-platform -n jammy -o json)
+IMAGE_TAG=$(jq -r '.global.image.tag' <<<"$LIVE")   # 새 버전을 배포할 때는 새 <version>-<sha7>로 바꿉니다
+ARGS=(deploy/helm/jammy-platform -n jammy
+  -f deploy/helm/site-values/site-a.yaml
+  -f deploy/helm/site-values/site-a-portal.yaml
+  --set-string "global.image.tag=$IMAGE_TAG"
+  --set-string "global.s3.endpoint=$(jq -r '.global.s3.endpoint' <<<"$LIVE")"
+  --set-string "dispatcher.env.PLANT_GATEWAY_URL=$(jq -r '.dispatcher.env.PLANT_GATEWAY_URL' <<<"$LIVE")"
+  --set-string "portalWeb.image=ghcr.io/cloud4-final/jammy-application/portal-web:$IMAGE_TAG"
+  --set-string "migrate.env.PGOPTIONS=-c lock_timeout=3000 -c statement_timeout=10000"
+  --set-string "migrate.env.PGCONNECT_TIMEOUT=3")
+```
+
+적용 전에 비교합니다. `IMAGE_TAG`를 바꾸지 않았다면 차이는 migrate hook Job(`jammy-platform-migrate`)과 빈 줄뿐이어야 합니다. `portal-web`이 지워지거나 archiver의 `S3_ENDPOINT`가 빠지는 diff가 있으면 중단합니다.
+
+```sh
+diff <(helm get manifest jammy-platform -n jammy) <(helm template jammy-platform "${ARGS[@]}")
+helm template jammy-platform "${ARGS[@]}" | grep -c 'name: jammy-platform-portal-web'   # 4 (Deployment, Service)
+helm template jammy-platform "${ARGS[@]}" | grep -c 'name: S3_ENDPOINT'                 # 4 (archiver-a1, a2, portal-publisher, portal-web)
+helm upgrade jammy-platform "${ARGS[@]}" --server-side=false --dry-run=server >/dev/null && echo OK
+```
+
+적용합니다. Site A의 `dispatcher`는 `LEASE_MODE=disabled`인데 `RollingUpdate`라서 새 Pod와 옛 Pod가 겹치면 명령이 중복될 수 있습니다. 먼저 0으로 줄입니다.
+
+```sh
+kubectl -n jammy scale deploy/jammy-platform-dispatcher --replicas=0
+kubectl -n jammy wait --for=delete pod -l app.kubernetes.io/component=dispatcher --timeout=120s
+helm upgrade jammy-platform "${ARGS[@]}" --server-side=false --timeout 10m
+kubectl -n jammy scale deploy/jammy-platform-dispatcher --replicas=1
+kubectl -n jammy get deploy
+```
+
+### jammy-platform (Site B)
+
+Site B의 `dispatcher`는 대기 상태(`0/0`)입니다.
+
+```sh
+export KUBECONFIG=~/.kube/jammy-site-b.yaml
+LIVE=$(helm get values jammy-platform -n jammy -o json)
+IMAGE_TAG=$(jq -r '.global.image.tag' <<<"$LIVE")
+ARGS=(deploy/helm/jammy-platform -n jammy
+  -f deploy/helm/site-values/site-b.yaml
+  --set-string "global.image.tag=$IMAGE_TAG"
+  --set-string "dispatcher.env.PLANT_GATEWAY_URL=$(jq -r '.dispatcher.env.PLANT_GATEWAY_URL' <<<"$LIVE")")
+diff <(helm get manifest jammy-platform -n jammy) <(helm template jammy-platform "${ARGS[@]}")
+helm upgrade jammy-platform "${ARGS[@]}" --server-side=false --dry-run=server >/dev/null && echo OK
+helm upgrade jammy-platform "${ARGS[@]}" --server-side=false --timeout 10m
 ```
 
 ### monitoring
 
+`deploy/monitoring/values-site-*.yaml`의 주소는 placeholder(`*.example.invalid` 등)입니다. 그대로 적용하면 수집이 끊기고 `alloy-logs`가 삭제됩니다. 현재 release의 values를 저장소 밖 파일로 받아 사용합니다. 차트를 바꾸지 않았다면 아래 `diff`는 빈 줄만 나옵니다.
+
 ```sh
-helm upgrade --install monitoring deploy/monitoring \
-  --namespace monitoring --create-namespace \
-  -f deploy/monitoring/values-site-a.yaml
+export KUBECONFIG=~/.kube/jammy-site-a.yaml   # B는 jammy-site-b.yaml, 파일 이름도 b로
+(umask 077; helm get values monitoring -n monitoring -o yaml > ~/monitoring-a-values.yaml)
+diff <(helm get manifest monitoring -n monitoring) <(helm template monitoring deploy/monitoring -n monitoring -f ~/monitoring-a-values.yaml)
+helm upgrade monitoring deploy/monitoring -n monitoring -f ~/monitoring-a-values.yaml --server-side=false --dry-run=server >/dev/null && echo OK
+helm upgrade monitoring deploy/monitoring -n monitoring -f ~/monitoring-a-values.yaml --server-side=false
 ```
+
+## 롤백
+
+`kubectl rollout undo`는 **사용하지 않습니다**. 남아 있는 옛 ReplicaSet은 삭제한 `jammy-exp`·`plantsim`을 참조하므로, 되돌리면 없는 대상에 접속합니다. `helm rollback`을 사용합니다.
+
+```sh
+export KUBECONFIG=~/.kube/jammy-site-a.yaml
+helm history jammy-platform -n jammy
+helm get values jammy-platform -n jammy --revision <N>   # image tag, PLANT_GATEWAY_URL 확인
+helm rollback jammy-platform <N> -n jammy --server-side=false --dry-run=server
+helm rollback jammy-platform <N> -n jammy --server-side=false --timeout 10m
+```
+
+| 대상 | 되돌릴 수 있는 revision (2026-12-08 기준) |
+| --- | --- |
+| Site A `jammy-platform` | 13 이상. 12 이하는 `PLANT_GATEWAY_URL`이 삭제된 `plantsim`이고 `monitoringNamespace`가 `jammy-exp-obs`입니다. 13은 `portal-publisher`가 1개이므로 보통 14를 씁니다. |
+| Site B `jammy-platform` | revision 1은 `plantsim`을 참조하므로 쓰지 않습니다. 2 이전 버전이 필요하면 위 배포 명령을 이전 `IMAGE_TAG`로 실행합니다. |
+
+- Site A는 배포와 같이 `dispatcher`를 0으로 줄인 뒤 rollback하고 1로 되돌립니다.
+- `helm rollback`은 Secret과 DB schema를 되돌리지 않습니다. schema는 8을 유지합니다.
+- `ops/rollback/site-a-app.sh`는 Pod 수 15를 가정합니다. 현재는 16이므로 `EXPECTED_PODS=16`을 지정합니다.
+
+## 모니터링 확인
+
+관측 stack은 `jammy-obs` host에 있습니다([jammy-observability](https://github.com/cloud4-final/jammy-observability)). Tailscale 접속과 `jammy-obs` 계정이 필요합니다.
+
+```sh
+# 내려간 대상: result가 []여야 정상
+ssh <계정>@jammy-obs "curl -s -G http://127.0.0.1:8428/api/v1/query --data-urlencode 'query=up==0'"
+# 수집 대상 수: up==0은 대상이 사라진 경우를 못 잡으므로 같이 봅니다
+ssh <계정>@jammy-obs "curl -s -G http://127.0.0.1:8428/api/v1/query --data-urlencode 'query=count by(site,job)(up)'" | jq -r '.data.result[] | "\(.metric.site) \(.metric.job) \(.value[1])"'
+# 발생 중인 경보: Watchdog 하나만 있어야 정상
+ssh <계정>@jammy-obs "curl -s http://127.0.0.1:8880/api/v1/alerts" | jq -r '.data.alerts[] | "\(.state) \(.name)"'
+# Grafana: tunnel을 연 뒤 http://localhost:3000
+ssh -L 3000:127.0.0.1:3000 <계정>@jammy-obs
+```
+
+2026-12-08 기준 수집 대상 수:
+
+| site | jammy | kubelet | cadvisor | nats | postgres | vm | node_datavm | garage |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| `jammy-a` | 15 | 6 | 6 | 3 | 3 | 3 | 7 | 1 |
+| `jammy-b` | 2 | 3 | 3 | 1 | 1 | 3 | 2 | - |
 
 ## 검증
 
