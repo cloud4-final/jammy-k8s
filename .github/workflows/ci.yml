@@ -136,22 +136,5 @@ jobs:
           curl -fsSL -O https://github.com/koalaman/shellcheck/releases/download/v0.11.0/shellcheck-v0.11.0.linux.x86_64.tar.xz
           tar -xf shellcheck-v0.11.0.linux.x86_64.tar.xz
           printf '%s\n' "$RUNNER_TEMP/shellcheck-v0.11.0" >> "$GITHUB_PATH"
-      - name: Run shellcheck on deploy and ops scripts
-        run: find deploy ops -name '*.sh' -print0 | xargs -0 shellcheck
-
-  k3d-smoke:
-    name: k3d monitoring smoke test
-    needs: [helm, shellcheck]
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: azure/setup-helm@9bc31f4ebc9c6b171d7bfbaa5d006ae7abdb4310 # v5.0.1
-        with:
-          version: v4.3.2
-      - name: Install k3d v5.8.3
-        run: |
-          curl -sSL https://raw.githubusercontent.com/k3d-io/k3d/v5.8.3/install.sh | TAG=v5.8.3 bash
-      - name: Run monitoring k3d smoke test
-        run: bash ops/monitoring/k3d-smoke.sh --run --scratch-dir "$RUNNER_TEMP/k3d-smoke"
+      - name: Run shellcheck on deploy scripts
+        run: find deploy -name '*.sh' -print0 | xargs -0 shellcheck

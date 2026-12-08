@@ -1,6 +1,6 @@
 # JAMMY platform Helm chart
 
-Use the tool versions in [VERSIONS.md](../../../docs/backend/VERSIONS.md). The chart installs into the existing `jammy` namespace by default. Run Helm with `--namespace jammy` so the release and its resources use the same namespace.
+Use Helm `v4.3.2`, the version pinned in `.github/workflows/ci.yml`. The chart installs into the existing `jammy` namespace by default. Run Helm with `--namespace jammy` so the release and its resources use the same namespace.
 
 | Values | Data path | Required node labels |
 | --- | --- | --- |
@@ -20,7 +20,7 @@ Provide an overlay outside version control, for example `/path/to/site-values.ya
 | `global.s3.bucket`, `global.s3.prefix`, `global.s3.endpoint` | Bucket, optional key prefix (`S3_PREFIX`), and optional endpoint for archiver and portal-publisher. Leave the endpoint empty to use the AWS default endpoint for the configured region. Set `region` and `forcePathStyle` as needed. Set `global.s3.existingSecret` to read S3 AWS keys from a dedicated Secret (separate from `global.existingSecret`), and `global.s3.caConfigMap` (key `caConfigMapKey`, default `ca.crt`) to mount a custom CA bundle (`AWS_CA_BUNDLE`) on S3 clients only. |
 | `global.archive.store` | `garage` (default) or `aws`, archiver only. `garage` uses `global.s3.endpoint`, `region`, `forcePathStyle` and `caConfigMap`. `aws` drops `S3_ENDPOINT` and the CA bundle and sets `S3_REGION=ap-northeast-2`, `S3_FORCE_PATH_STYLE=false`. Bucket, prefix and credentials stay in `global.s3`. portal-publisher always uses `global.s3`. |
 | `global.nats.url`, `global.nats.urlSecretKey` | NATS endpoint for JetStream mode, control events, and `evt-relay` in any pipeline mode. Set `global.nats.urlSecretKey` to read `NATS_URL` from a key in `global.existingSecret` instead of plain Helm values (per-instance `ingest.instances[].natsUrlSecretKey` overrides it). Set `global.nats.existingSecret` with key `NATS_CREDS` when credentials are required. |
-| `global.controlEvents.enabled` | Defaults to `false`. Publishes [control events](../../../contracts/CONTROL_EVENTS.md) and requires `global.nats.url` or `global.nats.urlSecretKey` in either pipeline mode. Optional `stream` (default `control-<global.siteId>`), `maxAge` and `maxBytes`. |
+| `global.controlEvents.enabled` | Defaults to `false`. Publishes [control events](https://github.com/cloud4-final/jammy-application/blob/main/contracts/CONTROL_EVENTS.md) and requires `global.nats.url` or `global.nats.urlSecretKey` in either pipeline mode. Optional `stream` (default `control-<global.siteId>`), `maxAge` and `maxBytes`. |
 | `dispatcher.env.PLANT_GATEWAY_URL` | Plant gateway base URL. Enable `plantsim` and point the gateway URL at its Service for a simulator deployment. |
 | `dispatcher.env.LEASE_MODE` | Choose `disabled` or `dynamodb`. DynamoDB mode also requires `LEASE_TABLE` and `LEASE_AUTO_ACQUIRE`. |
 | `dispatcher.env.ALLOCATION_MODE` | Defaults to `proportional`. Set `ranking` to compute the curtailment ranking and allocate in rank order. |
@@ -31,7 +31,7 @@ Provide an overlay outside version control, for example `/path/to/site-values.ya
 
 Create the namespace and prepare the Secret before installation. The Secret uses `DATABASE_URL` for database users, `HMAC_KEYS` for the instruction API key map, and `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY` when supplying AWS credentials through the chart. AWS keys may be omitted when the SDK obtains credentials through another provider. Prepare the `ghcr-pull` dockerconfigjson Secret in the same namespace for private image pulls.
 
-The chart supplies the mode, stream names, probe ports, and standard Secret references. Use each service's `env` map for settings in [ENV.md](../../../contracts/ENV.md), and its `resources` map to size each workload for the site. Default Services are ClusterIP. To expose `instruction-api` or an ingest instance externally, set its `service.type` to `NodePort` and optionally set `service.nodePort`. Admin probes and Alloy scrapes use pod port 9090. The ingress NetworkPolicy allows API port 8080 and allows pods in `global.monitoringNamespace` to reach admin port 9090.
+The chart supplies the mode, stream names, probe ports, and standard Secret references. Use each service's `env` map for settings in [ENV.md](https://github.com/cloud4-final/jammy-application/blob/main/contracts/ENV.md), and its `resources` map to size each workload for the site. Default Services are ClusterIP. To expose `instruction-api` or an ingest instance externally, set its `service.type` to `NodePort` and optionally set `service.nodePort`. Admin probes and Alloy scrapes use pod port 9090. The ingress NetworkPolicy allows API port 8080 and allows pods in `global.monitoringNamespace` to reach admin port 9090.
 
 ## Shutdown
 
@@ -95,18 +95,31 @@ helm upgrade --install jammy-platform deploy/helm/jammy-platform --namespace jam
 kubectl -n jammy get deployments,pods,services
 ```
 
-Helm runs the migration Job before install and upgrade. Allow the Job to complete before starting the app deployments when using Kustomize. Render the Job and workloads separately:
+Helm runs the migration Job before install and upgrade. Without Helm, allow the Job to complete before applying the app resources. Render the Job and workloads separately:
 
 ```sh
 helm template jammy-platform deploy/helm/jammy-platform --namespace jammy \
   -f deploy/helm/jammy-platform/values-split.yaml -f /path/to/site-values.yaml \
   --show-only templates/job-migrate.yaml > /tmp/jammy-migrate.yaml
-make helm-render ARM=split HELM_VALUES=/path/to/site-values.yaml
-kubectl kustomize deploy/helm/rendered/split
+helm template jammy-platform deploy/helm/jammy-platform --namespace jammy \
+  -f deploy/helm/jammy-platform/values-split.yaml -f /path/to/site-values.yaml \
+  --set migrate.enabled=false > /tmp/jammy-app.yaml
 ```
 
-Run the rendered Job and wait for completion before applying the rendered Kustomization. The Kustomization contains the long-running resources; the Job is a separate operation. Set `migrate.enabled: false` when the schema is already managed separately. Use the same arm and site settings for the migration and app renders.
+Run the rendered Job and wait for completion before applying `/tmp/jammy-app.yaml`. That file contains the long-running resources; the Job is a separate operation. Set `migrate.enabled: false` when the schema is already managed separately. Use the same arm and site settings for the migration and app renders.
 
 ## Verification
 
-`make helm-test` runs the unit tests, lints both profiles, and validates the full rendered resources against Kubernetes 1.37.2 schemas. For a local cluster smoke, make the T3 Compose stack and the selected images available in Docker, then run `IMPL=go TAG=<published-tag> deploy/helm/k3d-smoke.sh`. It starts isolated Compose dependencies and k3d clusters, installs both profiles and waits for all app pods to become Ready. The smoke uses fixture credentials and deletes its own clusters and Compose volumes on exit.
+CI (`.github/workflows/ci.yml`) runs the unit tests, lints both profiles, and validates the full rendered resources against Kubernetes 1.37.2 schemas. The same checks locally, with the `helm-unittest` plugin and `kubeconform` installed:
+
+```sh
+helm unittest deploy/helm/jammy-platform
+for arm in mvp split; do
+  helm lint --strict deploy/helm/jammy-platform \
+    -f deploy/helm/jammy-platform/values-$arm.yaml -f deploy/helm/jammy-platform/tests/site-values.yaml
+  helm template jammy-platform deploy/helm/jammy-platform --namespace jammy \
+    -f deploy/helm/jammy-platform/values-$arm.yaml -f deploy/helm/jammy-platform/tests/site-values.yaml |
+    kubeconform -strict -summary -kubernetes-version 1.37.2
+done
+```
+ For a local cluster smoke, make the T3 Compose stack and the selected images available in Docker, then run `IMPL=go TAG=<published-tag> deploy/helm/k3d-smoke.sh`. It starts isolated Compose dependencies and k3d clusters, installs both profiles and waits for all app pods to become Ready. The smoke uses fixture credentials and deletes its own clusters and Compose volumes on exit.
