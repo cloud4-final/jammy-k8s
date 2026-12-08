@@ -1,0 +1,200 @@
+suite: archiver secondary S3
+values:
+  - ../values-split.yaml
+  - site-values.yaml
+tests:
+  - it: omits secondary env and keeps primary credentials by default
+    set:
+      archiver.secondary.existingSecret: "aws-secondary"
+    templates:
+      - deployment-app.yaml
+    documentSelector:
+      path: metadata.labels["app.kubernetes.io/component"]
+      value: archiver
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {"name":"AWS_ACCESS_KEY_ID","valueFrom":{"secretKeyRef":{"key":"AWS_ACCESS_KEY_ID","name":"jammy-platform-test","optional":true}}}
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          content: {name: ARCHIVE_SECONDARY_ENABLED}
+          any: true
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          content: {name: S3_PRIMARY_ACCESS_KEY_ID}
+          any: true
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          content: {name: AWS_SESSION_TOKEN}
+          any: true
+  - it: separates credential sources for a single archiver
+    set:
+      archiver.secondary.enabled: true
+      archiver.secondary.region: "ap-northeast-2"
+      archiver.secondary.bucket: "archive-secondary"
+      archiver.secondary.existingSecret: "aws-secondary"
+      global.s3.existingSecret: "garage-s3"
+    templates:
+      - deployment-app.yaml
+    documentSelector:
+      path: metadata.labels["app.kubernetes.io/component"]
+      value: archiver
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {"name":"ARCHIVE_SECONDARY_ENABLED","value":"true"}
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {"name":"S3_SECONDARY_REGION","value":"ap-northeast-2"}
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {"name":"S3_SECONDARY_BUCKET","value":"archive-secondary"}
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {"name":"ARCHIVE_SECONDARY_MAX_BYTES","value":"1GiB"}
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {"name":"ARCHIVE_SECONDARY_CACHE_BYTES","value":"256MiB"}
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {"name":"ARCHIVE_SECONDARY_CONCURRENCY","value":"2"}
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {"name":"S3_PRIMARY_ACCESS_KEY_ID","valueFrom":{"secretKeyRef":{"key":"AWS_ACCESS_KEY_ID","name":"garage-s3"}}}
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {"name":"S3_PRIMARY_SECRET_ACCESS_KEY","valueFrom":{"secretKeyRef":{"key":"AWS_SECRET_ACCESS_KEY","name":"garage-s3"}}}
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {"name":"AWS_ACCESS_KEY_ID","valueFrom":{"secretKeyRef":{"key":"AWS_ACCESS_KEY_ID","name":"aws-secondary"}}}
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {"name":"AWS_SECRET_ACCESS_KEY","valueFrom":{"secretKeyRef":{"key":"AWS_SECRET_ACCESS_KEY","name":"aws-secondary"}}}
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {"name":"AWS_SESSION_TOKEN","valueFrom":{"secretKeyRef":{"key":"AWS_SESSION_TOKEN","name":"aws-secondary","optional":true}}}
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          content: {name: S3_SECONDARY_PREFIX}
+          any: true
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          content: {name: ARCHIVE_SECONDARY_STREAM}
+          any: true
+  - it: sets secondary overrides on both split archivers and leaves AWS credentials to the SDK chain
+    set:
+      archiver.secondary.enabled: true
+      archiver.secondary.region: "ap-northeast-2"
+      archiver.secondary.bucket: "archive-secondary"
+      archiver.secondary.prefix: "backup"
+      archiver.secondary.endpoint: "https://storage.example.invalid"
+      archiver.secondary.forcePathStyle: true
+      archiver.secondary.storageClass: "STANDARD_IA"
+      archiver.secondary.stream: "secondary-custom"
+      archiver.secondary.maxBytes: "2GiB"
+      archiver.secondary.cacheBytes: "128MiB"
+      archiver.secondary.concurrency: 3
+      archiver.instances:
+        - {name: a1, stream: raw-a1}
+        - {name: a2, stream: raw-a2}
+    templates:
+      - deployment-archiver.yaml
+    asserts:
+      - hasDocuments:
+          count: 2
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {"name":"ARCHIVE_SECONDARY_ENABLED","value":"true"}
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {"name":"S3_SECONDARY_PREFIX","value":"backup"}
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {"name":"S3_SECONDARY_ENDPOINT","value":"https://storage.example.invalid"}
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {"name":"S3_SECONDARY_FORCE_PATH_STYLE","value":"true"}
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {"name":"S3_SECONDARY_STORAGE_CLASS","value":"STANDARD_IA"}
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {"name":"ARCHIVE_SECONDARY_STREAM","value":"secondary-custom"}
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {"name":"ARCHIVE_SECONDARY_MAX_BYTES","value":"2GiB"}
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {"name":"ARCHIVE_SECONDARY_CACHE_BYTES","value":"128MiB"}
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {"name":"ARCHIVE_SECONDARY_CONCURRENCY","value":"3"}
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {"name":"S3_PRIMARY_ACCESS_KEY_ID","valueFrom":{"secretKeyRef":{"key":"AWS_ACCESS_KEY_ID","name":"jammy-platform-test"}}}
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          content: {name: AWS_ACCESS_KEY_ID}
+          any: true
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          content: {name: AWS_SECRET_ACCESS_KEY}
+          any: true
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          content: {name: AWS_SESSION_TOKEN}
+          any: true
+  - it: rejects enabled dual write without a region or bucket
+    set:
+      archiver.secondary.enabled: true
+    templates:
+      - deployment-app.yaml
+    asserts:
+      - failedTemplate:
+          errorPattern: "archiver/secondary"
+  - it: gives direct-db archiver a JetStream connection and accepts a zero cache
+    set:
+      global.pipelineMode: direct-db
+      archiver.secondary.enabled: true
+      archiver.secondary.region: ap-northeast-2
+      archiver.secondary.bucket: archive-secondary
+      archiver.secondary.cacheBytes: 0
+    templates:
+      - deployment-app.yaml
+    documentSelector:
+      path: metadata.labels["app.kubernetes.io/component"]
+      value: archiver
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: NATS_URL, value: "nats://nats:4222"}
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: ARCHIVE_SECONDARY_CACHE_BYTES, value: "0"}
+  - it: renders integer byte sizes without scientific notation
+    values:
+      - archiver-secondary-integer-values.yaml
+    templates:
+      - deployment-app.yaml
+    documentSelector:
+      path: metadata.labels["app.kubernetes.io/component"]
+      value: archiver
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: ARCHIVE_SECONDARY_MAX_BYTES, value: "2147483648"}
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: ARCHIVE_SECONDARY_CACHE_BYTES, value: "268435456"}
+  - it: rejects reusing the primary Secret for dual write
+    set:
+      archiver.secondary.enabled: true
+      archiver.secondary.region: "ap-northeast-2"
+      archiver.secondary.bucket: "archive-secondary"
+      archiver.secondary.existingSecret: "garage-s3"
+      global.s3.existingSecret: "garage-s3"
+    templates:
+      - deployment-app.yaml
+    asserts:
+      - failedTemplate:
+          errorPattern: "archiver.secondary.existingSecret must differ from the primary S3 Secret"

@@ -78,7 +78,7 @@ tolerations:
 {{- end -}}
 
 {{- define "jammy.validateSecretEnv" -}}
-{{- range $key := list "DATABASE_URL" "HMAC_KEYS" "DASHBOARD_USERS" "DASHBOARD_HMAC_SECRET" "NATS_CREDS" "AWS_ACCESS_KEY_ID" "AWS_SECRET_ACCESS_KEY" }}
+{{- range $key := list "DATABASE_URL" "HMAC_KEYS" "DASHBOARD_USERS" "DASHBOARD_HMAC_SECRET" "NATS_CREDS" "AWS_ACCESS_KEY_ID" "AWS_SECRET_ACCESS_KEY" "AWS_SESSION_TOKEN" "S3_PRIMARY_ACCESS_KEY_ID" "S3_PRIMARY_SECRET_ACCESS_KEY" }}
   {{- if hasKey $.env $key }}
     {{- fail (printf "%s.env.%s must be supplied through a Secret" $.service $key) }}
   {{- end }}
@@ -114,12 +114,15 @@ tolerations:
 {{- $database := or $capabilities.database (and $pipeline (not $jetstream)) -}}
 {{- $s3 := $capabilities.s3 -}}
 {{- $archiveAws := and (eq $svc "archiver") (eq (toString $global.archive.store) "aws") -}}
+{{- $secondary := $root.Values.archiver.secondary -}}
+{{- $dualWrite := and (eq $svc "archiver") $secondary.enabled -}}
+{{- $s3Secret := $global.s3.existingSecret -}}
 {{- $s3Ca := and $s3 $global.s3.caConfigMap (not $archiveAws) -}}
 {{- $hmac := $capabilities.hmac -}}
 {{- $dashboard := $capabilities.dashboard -}}
 {{- $controlEvents := $global.controlEvents.enabled -}}
 {{- $dispatcherEvents := and $controlEvents (eq $svc "dispatcher") -}}
-{{- $nats := or $jetstream $dispatcherEvents $capabilities.nats -}}
+{{- $nats := or $jetstream $dispatcherEvents $capabilities.nats $dualWrite -}}
 {{- $natsCreds := and $nats $global.nats.existingSecret -}}
 {{- $http := $capabilities.http -}}
 {{- $dispatcherHA := and (eq $svc "dispatcher") (gt (int $app.replicas) 1) -}}
@@ -201,7 +204,7 @@ tolerations:
     {{- $_ := set $env "NATS_STREAMS" (join "," $streams) }}
   {{- end }}
 {{- end }}
-{{- if $capabilities.nats }}
+{{- if or $capabilities.nats (and $dualWrite (not $jetstream)) }}
   {{- if not $natsUrlSecretKey }}
     {{- $_ := set $env "NATS_URL" (required (printf "global.nats.url is required for %s" $svc) $global.nats.url) }}
   {{- else }}
@@ -286,6 +289,29 @@ tolerations:
 {{- if eq $svc "archiver" }}
   {{- $stageDir = default "/stage" $app.env.STAGE_DIR }}
   {{- $_ := set $env "STAGE_DIR" $stageDir }}
+{{- end }}
+{{- if $dualWrite }}
+  {{- if ne $app.impl "go" }}
+    {{- fail "archiver.secondary.enabled requires the Go archiver" }}
+  {{- end }}
+  {{- if and $secondary.existingSecret (eq $secondary.existingSecret (default $global.existingSecret $s3Secret)) }}
+    {{- fail "archiver.secondary.existingSecret must differ from the primary S3 Secret" }}
+  {{- end }}
+  {{- $_ := set $env "ARCHIVE_SECONDARY_ENABLED" true }}
+  {{- $_ := set $env "S3_SECONDARY_REGION" $secondary.region }}
+  {{- $_ := set $env "S3_SECONDARY_BUCKET" $secondary.bucket }}
+  {{- $_ := set $env "S3_SECONDARY_ENDPOINT" $secondary.endpoint }}
+  {{- $_ := set $env "S3_SECONDARY_FORCE_PATH_STYLE" $secondary.forcePathStyle }}
+  {{- $_ := set $env "S3_SECONDARY_STORAGE_CLASS" $secondary.storageClass }}
+  {{- $_ := set $env "ARCHIVE_SECONDARY_MAX_BYTES" (ternary $secondary.maxBytes (int64 $secondary.maxBytes) (kindIs "string" $secondary.maxBytes)) }}
+  {{- $_ := set $env "ARCHIVE_SECONDARY_CACHE_BYTES" (ternary $secondary.cacheBytes (int64 $secondary.cacheBytes) (kindIs "string" $secondary.cacheBytes)) }}
+  {{- $_ := set $env "ARCHIVE_SECONDARY_CONCURRENCY" $secondary.concurrency }}
+  {{- with $secondary.prefix }}
+    {{- $_ := set $env "S3_SECONDARY_PREFIX" . }}
+  {{- end }}
+  {{- with $secondary.stream }}
+    {{- $_ := set $env "ARCHIVE_SECONDARY_STREAM" . }}
+  {{- end }}
 {{- end }}
 {{- $lease := and (eq $svc "dispatcher") (eq (toString $app.env.LEASE_MODE) "dynamodb") -}}
 {{- $leaderElection := has $svc (list "portal-publisher") -}}
@@ -430,8 +456,15 @@ spec:
             {{- if and $nats $natsUrlSecretKey }}
             {{- include "jammy.secretEnv" (dict "envKey" "NATS_URL" "key" $natsUrlSecretKey "global" $global) | nindent 12 }}
             {{- end }}
-            {{- if $s3 }}
-            {{- $s3Secret := $global.s3.existingSecret }}
+            {{- if $dualWrite }}
+            {{- include "jammy.secretEnv" (dict "envKey" "S3_PRIMARY_ACCESS_KEY_ID" "key" "AWS_ACCESS_KEY_ID" "global" $global "secretName" $s3Secret) | nindent 12 }}
+            {{- include "jammy.secretEnv" (dict "envKey" "S3_PRIMARY_SECRET_ACCESS_KEY" "key" "AWS_SECRET_ACCESS_KEY" "global" $global "secretName" $s3Secret) | nindent 12 }}
+            {{- with $secondary.existingSecret }}
+            {{- range list "AWS_ACCESS_KEY_ID" "AWS_SECRET_ACCESS_KEY" "AWS_SESSION_TOKEN" }}
+            {{- include "jammy.secretEnv" (dict "key" . "global" $global "secretName" $secondary.existingSecret "optional" (eq . "AWS_SESSION_TOKEN")) | nindent 12 }}
+            {{- end }}
+            {{- end }}
+            {{- else if $s3 }}
             {{- range list "AWS_ACCESS_KEY_ID" "AWS_SECRET_ACCESS_KEY" }}
             {{- include "jammy.secretEnv" (dict "key" . "global" $global "secretName" $s3Secret "optional" (not $s3Secret)) | nindent 12 }}
             {{- end }}

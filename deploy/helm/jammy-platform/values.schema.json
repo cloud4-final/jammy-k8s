@@ -115,6 +115,7 @@
         {"$ref": "#/definitions/pipelineApp"},
         {
           "properties": {
+            "secondary": {"$ref": "#/definitions/archiverSecondary"},
             "instances": {
               "type": "array",
               "items": {"$ref": "#/definitions/archiverInstance"}
@@ -128,6 +129,42 @@
     "migrate": {"$ref": "#/definitions/app"}
   },
   "definitions": {
+    "archiverSecondary": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {"type": "boolean"},
+        "region": {"type": "string"},
+        "bucket": {"type": "string"},
+        "prefix": {"type": "string"},
+        "endpoint": {"type": "string"},
+        "forcePathStyle": {"type": "boolean"},
+        "storageClass": {"type": "string", "minLength": 1},
+        "stream": {"type": "string"},
+        "maxBytes": {
+          "oneOf": [
+            {"type": "integer", "minimum": 1},
+            {"type": "string", "pattern": "^[1-9][0-9]*(KiB|MiB|GiB)?$"}
+          ]
+        },
+        "cacheBytes": {
+          "oneOf": [
+            {"type": "integer", "minimum": 0},
+            {"type": "string", "pattern": "^(0|[1-9][0-9]*)(KiB|MiB|GiB)?$"}
+          ]
+        },
+        "concurrency": {"type": "integer", "minimum": 1},
+        "existingSecret": {"type": "string"}
+      },
+      "if": {"required": ["enabled"], "properties": {"enabled": {"const": true}}},
+      "then": {
+        "required": ["region", "bucket"],
+        "properties": {
+          "region": {"pattern": "\\S"},
+          "bucket": {"pattern": "\\S"}
+        }
+      }
+    },
     "app": {
       "type": "object",
       "properties": {

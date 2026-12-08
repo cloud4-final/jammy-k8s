@@ -134,6 +134,19 @@ archiver:
   tolerations: []
   env: {}
   instances: []
+  secondary:
+    enabled: false
+    region: ""
+    bucket: ""
+    prefix: "" # Empty inherits the primary prefix.
+    endpoint: "" # Empty uses the regional AWS endpoint.
+    forcePathStyle: false
+    storageClass: STANDARD
+    stream: "" # Empty uses archive-secondary-<site>.
+    maxBytes: 1GiB
+    cacheBytes: 256MiB
+    concurrency: 2
+    existingSecret: "" # Optional AWS credentials for the secondary SDK client.
 
 portal-publisher:
   enabled: true
