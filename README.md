@@ -12,7 +12,8 @@ JAMMY 플랫폼의 Kubernetes 배포(Helm chart), 모니터링 스택, 운영·�
 | `deploy/helm/site-values/` | Site A / Site B 배포용 values 오버라이드 (`site-a.yaml`, `site-a-portal.yaml`, `site-b.yaml`) |
 | `deploy/helm/k3d-smoke.sh` | k3d 기반 `jammy-platform` 스모크 테스트 스크립트 (`jammy-application`의 로컬 Compose 의존성과 이미지 필요) |
 | `deploy/monitoring/` | VictoriaMetrics, vmagent, Alloy, kube-state-metrics, exporter Helm chart 및 site values |
-| `ops/` | 운영 스크립트 및 증적 (`baseline/`, `dataflow/`, `db/`, `evidence/`, `k3s/`, `monitoring/`, `nats/`, `requirements/`, `rollback/`, `tests/`) |
+| `ops/` | 운영·복구 스크립트 (`baseline/`, `dataflow/`, `db/`, `k3s/`, `monitoring/`, `requirements/`, `rollback/`, `tests/`) |
+| `docs/history.md` | Task별 시험 증적 이력 (삭제 전 커밋 참조) |
 | `docs/backend/HANDOVER.md` | Kubernetes 인수인계 및 Arm-1(mvp) / Arm-2(split) 설치 절차 |
 | `docs/backend/STATUS.md` | 운영 환경 구성 및 최신 상태 요약 |
 
