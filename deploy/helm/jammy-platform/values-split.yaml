@@ -24,7 +24,6 @@ ingest:
     replicas: 3
     maxAge: 6h
   env:
-    WEB_CONCURRENCY: "2"
     NATS_DONT_RANDOMIZE: "true"
   instances:
     - name: a1

@@ -206,12 +206,3 @@ tests:
       - equal:
           path: spec.template.spec.containers[0].resources.limits.memory
           value: 2Gi
-  - it: py_ingest_has_no_gomemlimit
-    set:
-      ingest.impl: py
-    documentIndex: 0
-    asserts:
-      - notContains:
-          path: spec.template.spec.containers[0].env
-          content: {name: GOMEMLIMIT}
-          any: true

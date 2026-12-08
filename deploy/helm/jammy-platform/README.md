@@ -164,4 +164,4 @@ for arm in mvp split; do
     kubeconform -strict -summary -kubernetes-version 1.37.2
 done
 ```
-For a local cluster smoke, make the T3 Compose stack and the selected images available in Docker, then run `COMPOSE_DIR=/path/to/deploy/compose IMPL=go TAG=<published-tag> PLANT_GATEWAY_URL=<gateway-url> deploy/helm/k3d-smoke.sh`. It starts isolated Compose dependencies and k3d clusters, installs both profiles and waits for all app pods to become Ready. The smoke uses fixture credentials and deletes its own clusters and Compose volumes on exit.
+For a local cluster smoke, make the T3 Compose stack and the selected images available in Docker, then run `COMPOSE_DIR=/path/to/deploy/compose TAG=<published-tag> PLANT_GATEWAY_URL=<gateway-url> deploy/helm/k3d-smoke.sh`. It starts isolated Compose dependencies and k3d clusters, installs both profiles and waits for all app pods to become Ready. The smoke uses fixture credentials and deletes its own clusters and Compose volumes on exit.

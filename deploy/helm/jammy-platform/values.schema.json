@@ -191,7 +191,7 @@
         {"$ref": "#/definitions/app"},
         {
           "properties": {
-            "impl": {"enum": ["go", "py"]},
+            "impl": {"enum": ["go"]},
             "goMemLimit": {"type": "string", "pattern": "^[0-9]+(MiB|GiB)$"}
           }
         }

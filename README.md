@@ -28,14 +28,15 @@ JAMMY 플랫폼의 Kubernetes 배포(Helm chart), 모니터링 스택, 운영 �
 | 파일 | 내용 |
 | --- | --- |
 | `site-A-kubeconfig.yaml`, `site-B-kubeconfig.yaml` | 거점별 kubeconfig |
-| `ssh-config.txt` | host·VM SSH 설정 |
-| `site-A-jammy-platform-values.yaml`, `site-B-jammy-platform-values.yaml` | `helm get values jammy-platform -n jammy` (2026-12-08, A revision 15, B revision 2) |
+| `ssh-config-handover.txt` | host·VM SSH 설정 |
+| `site-A-jammy-platform-values.yaml`, `site-B-jammy-platform-values.yaml` | `helm get values jammy-platform -n jammy` (2026-12-09, A revision 16, B revision 3) |
 | `site-A-platform-resources-values.yaml` | Site A egress NetworkPolicy 두 개의 `spec`과 `s3-main-ca` 인증서. Site A `jammy-platform` 배포에 필수 (2026-12-08, live에서 생성) |
-| `site-A-monitoring-values.yaml`, `site-B-monitoring-values.yaml` | `helm get values monitoring -n monitoring` (2026-12-08, A revision 8, B revision 7) |
+| `site-A-dispatcher-test-restore.yaml` | Site A `dispatcher` 테스트 Deployment. Site A `jammy-platform` upgrade·rollback 뒤 `kubectl replace`로 복원 |
+| `site-A-monitoring-values.yaml`, `site-B-monitoring-values.yaml` | `helm get values monitoring -n monitoring` (2026-12-09, A revision 9, B revision 8) |
 
 values 파일은 인계 시점의 사본입니다. 배포 명령은 항상 현재 release에서 values를 다시 읽습니다. cluster를 새로 만들 때 이 사본을 씁니다.
 
-1. `ssh-config.txt` 내용을 `~/.ssh/config`에 넣고 `User`를 본인 계정으로 바꿉니다. VM(`cp-main`, `cp-b2`)은 host를 ProxyJump로 거칩니다.
+1. `ssh-config-handover.txt` 내용을 `~/.ssh/config`에 넣고 `User`를 본인 계정으로 바꿉니다. VM(`cp-main`, `cp-b2`)은 host를 ProxyJump로 거칩니다.
 2. kubeconfig의 API 주소는 `127.0.0.1:6443`입니다. 두 거점을 같이 쓰도록 로컬 port를 나눕니다.
 
 ```sh
@@ -103,40 +104,40 @@ ARGS=(deploy/helm/jammy-platform -n jammy
   --set-string "dispatcher.env.PLANT_GATEWAY_URL=$(jq -r '.dispatcher.env.PLANT_GATEWAY_URL' <<<"$LIVE")"
   --set-string "portalWeb.image=ghcr.io/cloud4-final/jammy-application/portal-web:$IMAGE_TAG"
   --set-string "migrate.env.PGOPTIONS=-c lock_timeout=3000 -c statement_timeout=10000"
-  --set-string "migrate.env.PGCONNECT_TIMEOUT=3")
+  --set-string "migrate.env.PGCONNECT_TIMEOUT=3"
+  --set dispatcher.replicas=0)   # 테스트 dispatcher를 쓰는 동안 유지합니다 (아래 설명)
 ```
 
-적용 전에 비교합니다. `0.1.1` 첫 갱신에서 Helm manifest에는 Site A 리소스 세 개가 추가되고 archiver 두 개의 `JS_MAX_BYTES`가 제거됩니다. 추가 리소스의 `spec`과 CA 데이터가 현재 리소스와 일치하는지 확인합니다. `portal-web`이 지워지거나 archiver의 `S3_ENDPOINT`가 빠지는 diff가 있으면 중단합니다.
+Site A의 live `dispatcher`는 Helm release와 다른 테스트 spec입니다(`jammy-dispatcher-roles-anywhere:1208-amd64`, replica 2, `LEASE_MODE=dynamodb`). release에는 `dispatcher.replicas=0`으로 기록합니다. upgrade는 live Deployment를 release 값으로 덮어쓰므로, 끝난 직후 `site-A-dispatcher-test-restore.yaml`로 복원합니다. 그 사이에는 `dispatcher`가 중단됩니다(2026-12-09 배포에서 약 23초 이내).
+
+적용 전에 비교합니다. `portal-web`이 지워지거나 archiver의 `S3_ENDPOINT`가 빠지는 diff가 있으면 중단합니다. 복원 파일과 live가 다르면(`kubectl diff`에 출력이 있으면) 복원 파일을 먼저 갱신합니다.
 
 ```sh
+kubectl diff -f ~/jammy-handover-secrets/site-A-dispatcher-test-restore.yaml
 diff <(helm get manifest jammy-platform -n jammy) <(helm template jammy-platform "${ARGS[@]}")
 helm template jammy-platform "${ARGS[@]}" | grep -c 'name: jammy-platform-portal-web'   # 4 (Deployment, Service)
 helm template jammy-platform "${ARGS[@]}" | grep -c 'name: S3_ENDPOINT'                 # 4 (archiver-a1, a2, portal-publisher, portal-web)
-helm upgrade jammy-platform "${ARGS[@]}" --server-side=false --dry-run=server --take-ownership >/dev/null && echo OK
+helm upgrade jammy-platform "${ARGS[@]}" --server-side=false --dry-run=server >/dev/null && echo OK
 ```
 
-**세 리소스를 Helm에 처음 편입할 때**(한 번만)는 두 가지가 필요합니다.
-
-1. upgrade **전에** 아래 annotation을 붙입니다. 없으면 나중에 편입 전 revision으로 rollback할 때 Helm이 세 객체를 삭제합니다.
+적용하고 바로 복원합니다. upgrade가 실패해도 복원 명령은 실행합니다.
 
 ```sh
-kubectl -n jammy annotate networkpolicy/jammy-egress-archiver networkpolicy/jammy-egress-processor configmap/s3-main-ca helm.sh/resource-policy=keep
+helm upgrade jammy-platform "${ARGS[@]}" --server-side=false --timeout 10m
+kubectl replace -f ~/jammy-handover-secrets/site-A-dispatcher-test-restore.yaml
+kubectl -n jammy rollout status deploy/jammy-platform-dispatcher
+kubectl -n jammy get deploy
 ```
 
-2. 적용 명령에 `--take-ownership`을 붙입니다. 없으면 ownership 오류로 실패합니다.
-
-기존 release의 dispatcher 설정과 live 설정이 다르면 적용 전에 그 차이를 검토합니다.
-
-적용합니다. Site A의 `dispatcher`는 `LEASE_MODE=disabled`인데 `RollingUpdate`라서 새 Pod와 옛 Pod가 겹치면 명령이 중복될 수 있습니다. 먼저 0으로 줄입니다.
+테스트를 끝내고 Helm `dispatcher`로 돌아갈 때는 `ARGS`에서 `--set dispatcher.replicas=0`을 빼고, 복원 명령은 실행하지 않습니다. Helm `dispatcher`는 `LEASE_MODE=disabled`라서 테스트 Pod와 겹치면 명령이 중복될 수 있으므로 upgrade 전에 먼저 0으로 줄입니다. 이후 배포에서도 `RollingUpdate`가 겹치지 않게 같은 순서를 씁니다.
 
 ```sh
 kubectl -n jammy scale deploy/jammy-platform-dispatcher --replicas=0
 kubectl -n jammy wait --for=delete pod -l app.kubernetes.io/component=dispatcher --timeout=120s
-helm upgrade jammy-platform "${ARGS[@]}" --server-side=false --timeout 10m --take-ownership   # 첫 편입
-# helm upgrade jammy-platform "${ARGS[@]}" --server-side=false --timeout 10m                  # 편입 후
-kubectl -n jammy scale deploy/jammy-platform-dispatcher --replicas=1
-kubectl -n jammy get deploy
+helm upgrade jammy-platform "${ARGS[@]}" --server-side=false --timeout 10m
 ```
+
+> 이력: Site A 리소스 세 개는 revision 16에서 Helm에 편입했습니다(`helm.sh/resource-policy=keep` annotation, `--take-ownership` 1회). 다시 할 필요는 없습니다.
 
 ### jammy-platform (Site B)
 
@@ -179,31 +180,14 @@ helm rollback jammy-platform <N> -n jammy --server-side=false --dry-run=server
 helm rollback jammy-platform <N> -n jammy --server-side=false --timeout 10m
 ```
 
-| 대상 | 되돌릴 수 있는 revision (2026-12-08 기준) |
+| 대상 | 되돌릴 수 있는 revision (2026-12-09 기준) |
 | --- | --- |
-| Site A `jammy-platform` | 13 이상. 12 이하는 `PLANT_GATEWAY_URL`이 삭제된 `plantsim`이고 `monitoringNamespace`가 `jammy-exp-obs`입니다. 13은 `portal-publisher`가 1개이므로 보통 14를 씁니다. |
-| Site B `jammy-platform` | revision 1은 `plantsim`을 참조하므로 쓰지 않습니다. 2 이전 버전이 필요하면 위 배포 명령을 이전 `IMAGE_TAG`로 실행합니다. |
+| Site A `jammy-platform` | 16 이상만 |
+| Site B `jammy-platform` | 3 이상만 |
 
-- Site A는 배포와 같이 `dispatcher`를 0으로 줄인 뒤 rollback하고 1로 되돌립니다.
+- 더 이전 이미지가 필요하면 rollback 대신 위 배포 명령을 이전 `IMAGE_TAG`로 실행합니다.
+- 테스트 `dispatcher`를 쓰는 동안 Site A를 rollback하면 배포와 같이 직후에 `kubectl replace -f ~/jammy-handover-secrets/site-A-dispatcher-test-restore.yaml`을 실행합니다.
 - `helm rollback`은 Secret과 DB schema를 되돌리지 않습니다. schema는 8을 유지합니다.
-
-### Site A 리소스 편입 후 rollback
-
-편입 전 revision(15 이하)의 manifest에는 `jammy-egress-archiver`, `jammy-egress-processor`, `s3-main-ca`가 없습니다. annotation 없이 rollback하면 Helm이 세 객체를 삭제하고, `s3-main-ca`를 mount하는 archiver Pod가 새로 뜨지 못합니다. 실제 rollback으로는 시험하지 않았습니다.
-
-1. rollback **전에** annotation을 확인합니다. 세 줄 모두 `keep`이어야 하며, 아니면 위의 `kubectl annotate` 명령을 먼저 실행합니다. rollback dry-run은 삭제 대상을 알려주지 않습니다.
-
-```sh
-kubectl -n jammy get networkpolicy/jammy-egress-archiver networkpolicy/jammy-egress-processor configmap/s3-main-ca \
-  -o jsonpath='{range .items[*]}{.metadata.name}{" "}{.metadata.annotations.helm\.sh/resource-policy}{"\n"}{end}'
-```
-
-2. 위 절차로 rollback합니다. 세 객체는 클러스터에 남고 release에서만 빠집니다. 다시 upgrade할 때는 남은 ownership metadata로 편입되며, ownership 오류가 나면 `--take-ownership`을 붙입니다.
-3. 이미 삭제됐다면 위 Site A `ARGS`를 설정하고 다시 만든 뒤 annotation을 붙입니다. 이렇게 만든 객체는 다음 upgrade에 `--take-ownership`이 필요합니다.
-
-```sh
-helm template jammy-platform "${ARGS[@]}" --show-only templates/site-a-resources.yaml | kubectl -n jammy apply -f -
-```
 
 ## 모니터링 확인
 
@@ -220,11 +204,11 @@ ssh <계정>@jammy-obs "curl -s http://127.0.0.1:8880/api/v1/alerts" | jq -r '.d
 ssh -L 3000:127.0.0.1:3000 <계정>@jammy-obs
 ```
 
-2026-12-08 기준 수집 대상 수:
+2026-12-09 기준 수집 대상 수:
 
 | site | jammy | kubelet | cadvisor | nats | postgres | vm | node_datavm | garage |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| `jammy-a` | 15 | 6 | 6 | 3 | 3 | 3 | 7 | 1 |
+| `jammy-a` | 16 | 6 | 6 | 3 | 3 | 3 | 7 | 1 |
 | `jammy-b` | 2 | 3 | 3 | 1 | 1 | 3 | 2 | - |
 
 ## 검증
