@@ -9,4 +9,4 @@
 | Site A / Site B Helm values | [`deploy/helm/site-values/`](../../deploy/helm/site-values/) |
 | k3s grace period 설정·원복 | [`ops/k3s/README.md`](../../ops/k3s/README.md) |
 | Patroni 격리 시험 절차 | [`ops/db/patroni/README.md`](../../ops/db/patroni/README.md) |
-| Task 1~11, 14 시험 증적 | [`ops/evidence/`](../../ops/evidence/) |
+| Task 1~11, 14 시험 증적 이력 | [`docs/history.md`](../history.md) |
