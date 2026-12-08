@@ -92,7 +92,7 @@ From the repository root, use the Site A values and private inputs from the [ope
 ```sh
 helm upgrade --install jammy-platform deploy/helm/jammy-platform --namespace jammy \
   -f deploy/helm/site-values/site-a.yaml -f deploy/helm/site-values/site-a-portal.yaml \
-  -f "$HOME/site-A-platform-resources-values.yaml" \
+  -f "$HOME/jammy-handover-secrets/site-A-platform-resources-values.yaml" \
   --set-string "global.image.tag=$IMAGE_TAG" \
   --set-string "global.s3.endpoint=$S3_ENDPOINT" \
   --set-string "dispatcher.env.PLANT_GATEWAY_URL=$PLANT_GATEWAY_URL" \
