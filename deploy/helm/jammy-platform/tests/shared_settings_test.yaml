@@ -1,0 +1,78 @@
+suite: shared gate and lease settings
+templates:
+  - deployment-app.yaml
+values:
+  - ../values-split.yaml
+  - site-values.yaml
+tests:
+  - it: renders no GATE_MAX_PAST by default
+    documentSelector: &processor
+      path: metadata.labels["app.kubernetes.io/component"]
+      value: processor
+    asserts:
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          content: {name: GATE_MAX_PAST, value: 24h}
+  - it: feeds the shared GATE_MAX_PAST to the processor
+    set:
+      global.gateMaxPast: 48h
+    documentSelector: *processor
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: GATE_MAX_PAST, value: 48h}
+  - it: lets a per-service env override GATE_MAX_PAST
+    set:
+      global.gateMaxPast: 48h
+      processor.env.GATE_MAX_PAST: 12h
+    documentSelector: *processor
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: GATE_MAX_PAST, value: 12h}
+  - it: renders no lease timing by default
+    documentSelector: &api
+      path: metadata.labels["app.kubernetes.io/component"]
+      value: instruction-api
+    asserts:
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          content: {name: LEASE_FENCE_SECONDS, value: "10"}
+  - it: gives instruction-api the global lease timing
+    set:
+      global.lease.fenceSeconds: 12
+      global.lease.ttlSeconds: 18
+    documentSelector: *api
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: LEASE_FENCE_SECONDS, value: "12"}
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: LEASE_TTL_SECONDS, value: "18"}
+  - it: gives the dispatcher the global lease timing
+    set:
+      global.lease.fenceSeconds: 12
+      global.lease.ttlSeconds: 18
+    documentSelector:
+      path: metadata.labels["app.kubernetes.io/component"]
+      value: dispatcher
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: LEASE_FENCE_SECONDS, value: "12"}
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: LEASE_TTL_SECONDS, value: "18"}
+  - it: copies dispatcher env lease timing to instruction-api
+    set:
+      dispatcher.env.LEASE_FENCE_SECONDS: 8
+      dispatcher.env.LEASE_TTL_SECONDS: 20
+    documentSelector: *api
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: LEASE_FENCE_SECONDS, value: "8"}
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: LEASE_TTL_SECONDS, value: "20"}

@@ -1,0 +1,28 @@
+suite: shared gate for ingest
+templates:
+  - deployment-ingest.yaml
+values:
+  - ../values-split.yaml
+  - site-values.yaml
+tests:
+  - it: feeds the shared GATE_MAX_PAST to every ingest instance
+    set:
+      global.gateMaxPast: 48h
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: GATE_MAX_PAST, value: 48h}
+        documentIndex: 0
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: GATE_MAX_PAST, value: 48h}
+        documentIndex: 1
+  - it: lets ingest.env override GATE_MAX_PAST
+    set:
+      global.gateMaxPast: 48h
+      ingest.env.GATE_MAX_PAST: 12h
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: GATE_MAX_PAST, value: 12h}
+        documentIndex: 0
