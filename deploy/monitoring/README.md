@@ -5,7 +5,7 @@ the `monitoring` namespace. It owns VictoriaMetrics, two vmagent collectors, the
 exporters, kube-state-metrics, the Alloy log DaemonSet, scrape RBAC, the additive
 admin scrape NetworkPolicy in `jammy`, Services, and their ConfigMaps.
 
-Live releases on 2026-12-08: Site A `monitoring` revision 8, Site B revision 7.
+Live releases on 2026-12-10: Site A `monitoring` revision 10, Site B revision 8.
 
 ## Current setup
 
