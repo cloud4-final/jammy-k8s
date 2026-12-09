@@ -1,15 +1,15 @@
-# Kubernetes 운영 상태 (2026-12-09 확인)
+# Kubernetes 운영 상태 (2026-12-10 확인)
 
-release, 이미지, workload는 2026-12-09에 `helm list`, `kubectl get`으로 확인했습니다. 서버 설정 파일의 값은 2026-12-08 확인 기준입니다. 배포·롤백 명령은 루트 [README.md](../../README.md)에 있습니다.
+release, 이미지, workload는 2026-12-10에 `helm list`, `kubectl get`으로 확인했습니다. 서버 설정 파일의 값은 2026-12-08 확인 기준입니다. 배포·롤백 명령은 루트 [README.md](../../README.md)에 있습니다.
 
 ## Helm release
 
 | Site | `jammy-platform` | `monitoring` | 이미지 tag |
 | --- | --- | --- | --- |
-| A | revision 16 | revision 9 | `0.1.0-8eaac6a` |
-| B | revision 3 | revision 8 | `0.1.0-8eaac6a` |
+| A | revision 20 (2026-12-10 02:55 KST) | revision 10 | `0.1.0-07b8253` |
+| B | revision 4 (2026-12-10 02:53 KST) | revision 8 | `0.1.0-07b8253` |
 
-chart는 두 Site 모두 `0.1.1`입니다. `8eaac6a`는 `jammy-application` `main`이며 모든 서비스가 Go입니다. 예외는 아래 Site A `dispatcher`입니다.
+chart는 두 Site 모두 `0.1.1`입니다. `07b8253`은 `jammy-application` `main`이며 모든 서비스가 Go입니다. 예외는 아래 Site A `dispatcher`입니다. `global.writeFence=true`입니다. 되돌릴 수 있는 revision은 Site A 19 이상, Site B 3 이상입니다.
 
 이미지는 `ghcr.io/cloud4-final/jammy-application/<service>:<tag>`입니다. B에는 팀원 release `airflow-b1`(`airflow-test` namespace)도 있습니다. 이 저장소와 관계없습니다.
 
@@ -34,10 +34,10 @@ Site A는 Deployment 10개, Pod 17개가 모두 Running입니다.
 | `instruction-api` | 2 | spread |
 | `operator-dashboard` | 2 | |
 | `portal-publisher` | 2 | |
-| `portal-web` | 1 | `app-main`에 고정 |
-| `dispatcher` | 2 | 테스트 spec: `jammy-dispatcher-roles-anywhere:1208-amd64`, `LEASE_MODE=dynamodb`. Helm release에는 `replicas=0`으로 기록. upgrade·rollback 뒤 복원합니다 (README) |
+| `portal-web` | 1 | `app-main`에 고정. admin port 9090(`/metrics`, `/livez`, `/readyz`)과 scrape annotation |
+| `dispatcher` | 2 | Helm 관리 Roles Anywhere 이미지 `dispatcher@sha256:4141308e…` (`dispatcher.aws.rolesAnywhere`, revision 17-19에서 정다정이 설정). 이미지 tag 갱신 대상이 아닙니다. upgrade마다 `OTEL_RESOURCE_ATTRIBUTES`의 `service.version`만 바뀌어 Pod가 롤링됩니다 (README) |
 
-Site B는 `instruction-api` 1, `operator-dashboard` 1이 Running이고 `dispatcher`는 대기 상태(replica 0)입니다.
+Site B는 `instruction-api` 1, `operator-dashboard` 1이 Running이고 `dispatcher`는 대기 상태(replica 0)이므로 B에는 dispatcher metric이 없습니다.
 
 ## NodePort
 

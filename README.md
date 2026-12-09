@@ -91,6 +91,33 @@ export KUBECONFIG=~/.kube/jammy-site-a.yaml
 )
 ```
 
+2026-12-10 02:55 KST 기준 Site A `dispatcher`는 Helm이 관리하는 Roles Anywhere 이미지(`dispatcher@sha256:4141308e…`, `dispatcher.aws.rolesAnywhere`, replica 2)입니다. 정다정이 revision 17-19에서 비공개 values에 설정했고, 이 값은 `helm get values`에 들어 있습니다. 배포는 현재 release의 values에서 시작하고 `global.image.tag`와 `portalWeb.image`만 바꿉니다. 테스트 dispatcher 복원 파일과 `dispatcher.replicas=0`은 쓰지 않습니다(옛 방식은 아래 이력).
+
+```sh
+export KUBECONFIG=~/.kube/jammy-site-a.yaml
+(umask 077; helm get values jammy-platform -n jammy -o yaml > ~/jammy-a-values.yaml)
+IMAGE_TAG=<version>-<sha7>   # 새로 배포할 태그
+ARGS=(deploy/helm/jammy-platform -n jammy
+  -f ~/jammy-a-values.yaml
+  -f ~/jammy-handover-secrets/site-A-platform-resources-values.yaml
+  --set-string "global.image.tag=$IMAGE_TAG"
+  --set-string "portalWeb.image=ghcr.io/cloud4-final/jammy-application/portal-web:$IMAGE_TAG")
+```
+
+적용 전에 비교합니다. `portal-web`이 지워지거나 archiver의 `S3_ENDPOINT`가 빠지는 diff가 있으면 중단합니다. `dispatcher` Deployment는 `OTEL_RESOURCE_ATTRIBUTES`의 `service.version`만 바뀌어야 합니다(차트가 `global.image.tag`에서 만듭니다). 이 변경으로 `dispatcher` Pod가 롤링됩니다.
+
+```sh
+diff <(helm get manifest jammy-platform -n jammy) <(helm template jammy-platform "${ARGS[@]}")
+helm upgrade jammy-platform "${ARGS[@]}" --server-side=false --dry-run=server >/dev/null && echo OK
+helm upgrade jammy-platform "${ARGS[@]}" --server-side=false --timeout 10m
+kubectl -n jammy rollout status deploy/jammy-platform-dispatcher
+kubectl -n jammy get deploy
+```
+
+#### 이력: 테스트 dispatcher 복원 방식 (revision 16까지, 현재 사용하지 않음)
+
+2026-12-10 overnight 배포(revision 20) 전까지 쓴 방식입니다. 아래 `ARGS`의 `--set dispatcher.replicas=0`과 복원 파일은 현재 절차가 아닙니다.
+
 ```sh
 export KUBECONFIG=~/.kube/jammy-site-a.yaml
 LIVE=$(helm get values jammy-platform -n jammy -o json)
@@ -156,7 +183,7 @@ helm upgrade jammy-platform "${ARGS[@]}" --server-side=false --timeout 10m
 
 #### Site A dispatcher Roles Anywhere 편입
 
-`dispatcher.aws.rolesAnywhere`는 Site A의 비공개 values 파일에서 활성화합니다. 아래 키의 실제 값은 저장소 밖에서 관리합니다. 이 절의 Site A `ARGS`에는 비공개 values 파일을 추가하고, 테스트 dispatcher 유지에 쓰던 `--set dispatcher.replicas=0`은 뺍니다. 활성화할 때는 비공개 파일의 `dispatcher.replicas: 2`를 렌더에서 확인합니다.
+Site A에는 revision 17-19에서 편입을 마쳤습니다(이력). `dispatcher.aws.rolesAnywhere`는 Site A의 비공개 values 파일에서 활성화합니다. 아래 키의 실제 값은 저장소 밖에서 관리합니다. 이 절의 Site A `ARGS`에는 비공개 values 파일을 추가하고, 테스트 dispatcher 유지에 쓰던 `--set dispatcher.replicas=0`은 뺍니다. 활성화할 때는 비공개 파일의 `dispatcher.replicas: 2`를 렌더에서 확인합니다.
 
 | 위치 | 필수 항목 |
 | --- | --- |
@@ -228,15 +255,25 @@ helm rollback jammy-platform <N> -n jammy --server-side=false --dry-run=server
 helm rollback jammy-platform <N> -n jammy --server-side=false --timeout 10m
 ```
 
-| 대상 | 되돌릴 수 있는 revision (2026-12-09 기준) |
+| 대상 | 되돌릴 수 있는 revision (2026-12-10 기준) |
 | --- | --- |
-| Site A `jammy-platform` | 16 이상만 |
-| Site B `jammy-platform` | 3 이상만 |
+| Site A `jammy-platform` | 19 이상만 (19 = overnight 배포 전 마지막 상태: `8eaac6a` 이미지 + Roles Anywhere dispatcher) |
+| Site B `jammy-platform` | 3 이상만 (3 = overnight 배포 전 마지막 상태) |
 
 - 더 이전 이미지가 필요하면 rollback 대신 위 배포 명령을 이전 `IMAGE_TAG`로 실행합니다.
 - `helm rollback`은 Secret과 DB schema를 되돌리지 않습니다. schema는 8을 유지합니다.
 
 ### Site A rollback
+
+Site A의 `<N>`은 19 이상이며 모두 Helm 관리 Roles Anywhere `dispatcher`입니다. 복원 파일은 쓰지 않습니다. 이미지 tag가 바뀌면 `dispatcher` Pod가 롤링됩니다.
+
+```sh
+helm rollback jammy-platform <N> -n jammy --server-side=false --dry-run=server
+helm rollback jammy-platform <N> -n jammy --server-side=false --timeout 10m
+kubectl -n jammy rollout status deploy/jammy-platform-dispatcher
+```
+
+#### 이력: 테스트 dispatcher 복원 방식 (revision 16까지, 현재 사용하지 않음)
 
 테스트 `dispatcher`를 쓰는 동안에는 배포와 같은 순서를 씁니다. `<N>`은 release에 `dispatcher.replicas=0`이 기록된 revision만 고릅니다(`helm get values`로 확인). `kubectl diff`에 출력이 있으면 복원 파일을 먼저 갱신합니다. rollback이 실패해도 복원 명령은 실행합니다.
 
