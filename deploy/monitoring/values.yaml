@@ -49,6 +49,9 @@ dataVmExporter:
 garageExporter:
   targets: []
 
+solarsim:
+  targets: []
+
 alloyLogs:
   enabled: false
   image: grafana/alloy:v1.21.3

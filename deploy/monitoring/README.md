@@ -51,6 +51,18 @@ PostgreSQL exporter DSNs come from an existing Secret named by
 `pg-mon-b` with key `DATA_SOURCE_NAME`). The chart never renders a Secret or a
 DSN value.
 
+To scrape `jammy-solarsim` from Site A, add `solarsim.targets` to the live
+Site A values (`~/jammy-handover-secrets/site-A-monitoring-values.yaml`):
+
+```yaml
+solarsim:
+  targets:
+    - address: "192.168.10.30:8080"
+```
+
+Do not add `solarsim.targets` to Site B; `192.168.10.30:8080` is not reachable
+from Site B nodes.
+
 ## Render and offline validation
 
 ```sh

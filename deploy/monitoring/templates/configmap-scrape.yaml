@@ -127,3 +127,15 @@ data:
               target: {{ .name | quote }}
           {{- end }}
       {{- end }}
+      {{- if .Values.solarsim.targets }}
+      - job_name: solarsim
+        honor_labels: true
+        scrape_interval: 15s
+        static_configs:
+          {{- range .Values.solarsim.targets }}
+          - targets: [{{ .address | quote }}]
+            labels:
+              site: {{ $.Values.site | quote }}
+              target: jammy-load
+          {{- end }}
+      {{- end }}

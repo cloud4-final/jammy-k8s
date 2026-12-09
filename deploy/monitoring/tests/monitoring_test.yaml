@@ -445,3 +445,29 @@ tests:
           path: spec.template.spec.containers[0].args
           content: --extend.query-path=/etc/postgres-exporter/queries.yaml
         template: postgres-exporter.yaml
+
+  - it: omits the solarsim scrape job when targets are empty
+    template: configmap-scrape.yaml
+    asserts:
+      - notMatchRegex:
+          path: data["scrape.yml"]
+          pattern: 'job_name: solarsim'
+
+  - it: renders the solarsim scrape job when targets are provided
+    template: configmap-scrape.yaml
+    set:
+      solarsim.targets:
+        - address: 192.168.10.30:8080
+    asserts:
+      - matchRegex:
+          path: data["scrape.yml"]
+          pattern: 'job_name: solarsim'
+      - matchRegex:
+          path: data["scrape.yml"]
+          pattern: 'job_name: solarsim\n\s+honor_labels: true'
+      - matchRegex:
+          path: data["scrape.yml"]
+          pattern: '192\.168\.10\.30:8080'
+      - matchRegex:
+          path: data["scrape.yml"]
+          pattern: 'target: jammy-load'
