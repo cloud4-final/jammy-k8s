@@ -6,10 +6,10 @@ release, 이미지, workload는 2026-12-10에 `helm list`, `kubectl get`으로 �
 
 | Site | `jammy-platform` | `monitoring` | 이미지 tag |
 | --- | --- | --- | --- |
-| A | revision 20 (2026-12-10 02:55 KST) | revision 10 | `0.1.0-07b8253` |
-| B | revision 4 (2026-12-10 02:53 KST) | revision 8 | `0.1.0-07b8253` |
+| A | revision 21 (2026-12-10 03:24 KST) | revision 10 | `0.1.0-2b2f65b` |
+| B | revision 5 (2026-12-10 03:23 KST) | revision 8 | `0.1.0-2b2f65b` |
 
-chart는 두 Site 모두 `0.1.1`입니다. `07b8253`은 `jammy-application` `main`이며 모든 서비스가 Go입니다. 예외는 아래 Site A `dispatcher`입니다. `global.writeFence=true`입니다. 되돌릴 수 있는 revision은 Site A 19 이상, Site B 3 이상입니다.
+chart는 두 Site 모두 `0.1.1`입니다. `2b2f65b`는 `jammy-application` `main`(PR #87, archiver `raw_bytes`)이며 모든 서비스가 Go입니다. 예외는 아래 Site A `dispatcher`입니다. `global.writeFence=true`입니다. 되돌릴 수 있는 revision은 Site A 19 이상, Site B 3 이상입니다(revision 20·4는 `07b8253` 배포).
 
 이미지는 `ghcr.io/cloud4-final/jammy-application/<service>:<tag>`입니다. B에는 팀원 release `airflow-b1`(`airflow-test` namespace)도 있습니다. 이 저장소와 관계없습니다.
 

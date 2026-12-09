@@ -91,7 +91,7 @@ export KUBECONFIG=~/.kube/jammy-site-a.yaml
 )
 ```
 
-2026-12-10 02:55 KST 기준 Site A `dispatcher`는 Helm이 관리하는 Roles Anywhere 이미지(`dispatcher@sha256:4141308e…`, `dispatcher.aws.rolesAnywhere`, replica 2)입니다. 정다정이 revision 17-19에서 비공개 values에 설정했고, 이 값은 `helm get values`에 들어 있습니다. 배포는 현재 release의 values에서 시작하고 `global.image.tag`와 `portalWeb.image`만 바꿉니다. 테스트 dispatcher 복원 파일과 `dispatcher.replicas=0`은 쓰지 않습니다(옛 방식은 아래 이력).
+2026-12-10 기준(Site A revision 21) Site A `dispatcher`는 Helm이 관리하는 Roles Anywhere 이미지(`dispatcher@sha256:4141308e…`, `dispatcher.aws.rolesAnywhere`, replica 2)입니다. 정다정이 revision 17-19에서 비공개 values에 설정했고, 이 값은 `helm get values`에 들어 있습니다. 배포는 현재 release의 values에서 시작하고 `global.image.tag`와 `portalWeb.image`만 바꿉니다. 테스트 dispatcher 복원 파일과 `dispatcher.replicas=0`은 쓰지 않습니다(옛 방식은 아래 이력).
 
 ```sh
 export KUBECONFIG=~/.kube/jammy-site-a.yaml
