@@ -464,6 +464,9 @@ tests:
           pattern: 'job_name: solarsim'
       - matchRegex:
           path: data["scrape.yml"]
+          pattern: 'job_name: solarsim\n\s+honor_labels: true'
+      - matchRegex:
+          path: data["scrape.yml"]
           pattern: '192\.168\.10\.30:8080'
       - matchRegex:
           path: data["scrape.yml"]

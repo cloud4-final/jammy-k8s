@@ -129,6 +129,7 @@ data:
       {{- end }}
       {{- if .Values.solarsim.targets }}
       - job_name: solarsim
+        honor_labels: true
         scrape_interval: 15s
         static_configs:
           {{- range .Values.solarsim.targets }}
