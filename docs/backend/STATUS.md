@@ -35,7 +35,7 @@ Site A는 Deployment 10개, Pod 17개가 모두 Running입니다.
 | `operator-dashboard` | 2 | |
 | `portal-publisher` | 2 | |
 | `portal-web` | 1 | `app-main`에 고정. admin port 9090(`/metrics`, `/livez`, `/readyz`)과 scrape annotation |
-| `dispatcher` | 2 | Helm 관리 Roles Anywhere 이미지 `dispatcher@sha256:4141308e…` (`dispatcher.aws.rolesAnywhere`, revision 17-19에서 정다정이 설정). 이미지 tag 갱신 대상이 아닙니다. upgrade마다 `OTEL_RESOURCE_ATTRIBUTES`의 `service.version`만 바뀌어 Pod가 롤링됩니다 (README) |
+| `dispatcher` | 2 | rev 17부터 Helm 관리(Roles Anywhere, `LEASE_MODE=dynamodb`). 실제 이미지는 기존 `dispatcher@sha256:4141308e…`이며 공통 tag 변경 시 telemetry의 `service.version` 변경으로 Pod가 롤링될 수 있습니다. 이전 테스트 spec·복원 파일은 사용 중단했습니다. |
 
 Site B는 `instruction-api` 1, `operator-dashboard` 1이 Running이고 `dispatcher`는 대기 상태(replica 0)이므로 B에는 dispatcher metric이 없습니다.
 

@@ -38,6 +38,23 @@ spec:
       {{- with $portal.nodeSelector }}
       nodeSelector: {{ toYaml . | nindent 8 }}
       {{- end }}
+      {{- if and $portal.spread (gt (int $portal.replicas) 1) }}
+      {{- $when := default "ScheduleAnyway" $portal.spreadWhenUnsatisfiable }}
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: {{ $when }}
+          {{- if eq $when "DoNotSchedule" }}
+          matchLabelKeys:
+            - pod-template-hash
+          {{- with $portal.spreadNodeTaintsPolicy }}
+          nodeTaintsPolicy: {{ . }}
+          {{- end }}
+          {{- end }}
+          labelSelector:
+            matchLabels:
+              {{- include "jammy.selector" (dict "root" . "component" "portal-web") | nindent 14 }}
+      {{- end }}
       containers:
         - name: portal-web
           image: {{ include "jammy.image" (dict "root" . "image" "portal-web" "override" $portal.image) | quote }}

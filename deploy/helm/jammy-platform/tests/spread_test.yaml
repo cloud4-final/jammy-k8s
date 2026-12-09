@@ -2,10 +2,11 @@ suite: hostname topology spreading
 templates:
   - deployment-app.yaml
 values:
-  - ../values-split.yaml
   - site-values.yaml
 tests:
   - it: omits topologySpreadConstraints when spread is false by default
+    values:
+      - ../values-split.yaml
     documentSelector:
       path: metadata.labels["app.kubernetes.io/component"]
       value: processor
@@ -13,6 +14,8 @@ tests:
       - notExists:
           path: spec.template.spec.topologySpreadConstraints
   - it: renders ScheduleAnyway topologySpreadConstraints when spread is true
+    values:
+      - ../values-split.yaml
     set:
       processor:
         replicas: 4
@@ -67,6 +70,8 @@ tests:
           path: metadata.labels["app.kubernetes.io/component"]
           value: operator-dashboard
   - it: split_values_spread_operator_dashboard
+    values:
+      - ../values-split.yaml
     set:
       operator-dashboard.enabled: true
     documentSelector:
@@ -86,7 +91,7 @@ tests:
           path: spec.template.spec.topologySpreadConstraints[0].matchLabelKeys
       - notExists:
           path: spec.template.spec.affinity
-  - it: Site A requires hostname spread only for the dashboard
+  - it: Site A requires hostname spread for the dashboard and DR app placement
     values:
       - ../../site-values/site-a.yaml
     set:
@@ -99,7 +104,10 @@ tests:
           value:
             - maxSkew: 1
               topologyKey: kubernetes.io/hostname
-              whenUnsatisfiable: ScheduleAnyway
+              whenUnsatisfiable: DoNotSchedule
+              matchLabelKeys:
+                - pod-template-hash
+              nodeTaintsPolicy: Honor
               labelSelector:
                 matchLabels:
                   app.kubernetes.io/name: jammy-platform
@@ -115,11 +123,46 @@ tests:
           path: metadata.labels["app.kubernetes.io/component"]
           value: dispatcher
       - equal:
-          path: spec.template.spec.topologySpreadConstraints[0].whenUnsatisfiable
-          value: ScheduleAnyway
+          path: spec.template.spec.topologySpreadConstraints
+          value:
+            - maxSkew: 1
+              topologyKey: kubernetes.io/hostname
+              whenUnsatisfiable: DoNotSchedule
+              matchLabelKeys:
+                - pod-template-hash
+              nodeTaintsPolicy: Honor
+              labelSelector:
+                matchLabels:
+                  app.kubernetes.io/name: jammy-platform
+                  app.kubernetes.io/instance: RELEASE-NAME
+                  app.kubernetes.io/component: processor
         documentSelector:
           path: metadata.labels["app.kubernetes.io/component"]
           value: processor
+      - equal:
+          path: spec.template.spec.nodeSelector
+          value:
+            jammy.io/role: app
+        documentSelector:
+          path: metadata.labels["app.kubernetes.io/component"]
+          value: processor
+      - equal:
+          path: spec.template.spec.topologySpreadConstraints
+          value:
+            - maxSkew: 1
+              topologyKey: kubernetes.io/hostname
+              whenUnsatisfiable: DoNotSchedule
+              matchLabelKeys:
+                - pod-template-hash
+              nodeTaintsPolicy: Honor
+              labelSelector:
+                matchLabels:
+                  app.kubernetes.io/name: jammy-platform
+                  app.kubernetes.io/instance: RELEASE-NAME
+                  app.kubernetes.io/component: portal-publisher
+        documentSelector:
+          path: metadata.labels["app.kubernetes.io/component"]
+          value: portal-publisher
       - equal:
           path: spec.template.spec.topologySpreadConstraints
           value:
@@ -154,7 +197,10 @@ tests:
           value:
             - maxSkew: 1
               topologyKey: kubernetes.io/hostname
-              whenUnsatisfiable: ScheduleAnyway
+              whenUnsatisfiable: DoNotSchedule
+              matchLabelKeys:
+                - pod-template-hash
+              nodeTaintsPolicy: Honor
               labelSelector:
                 matchLabels:
                   app.kubernetes.io/name: jammy-platform
@@ -165,6 +211,7 @@ tests:
           value: portal-publisher
   - it: Site B dashboard retains soft spread with split values
     values:
+      - ../values-split.yaml
       - ../../site-values/site-b.yaml
     set:
       global.image.tag: 0.1.0-1234567

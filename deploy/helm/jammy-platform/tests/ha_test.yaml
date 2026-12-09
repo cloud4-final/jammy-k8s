@@ -123,7 +123,7 @@ tests:
           value: dispatcher
       - equal:
           path: spec.replicas
-          value: 2
+          value: 3
         documentSelector:
           path: metadata.labels["app.kubernetes.io/component"]
           value: instruction-api

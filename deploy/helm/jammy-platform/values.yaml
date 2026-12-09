@@ -223,6 +223,8 @@ migrate:
 portalWeb:
   enabled: false
   replicas: 1
+  # Spread replicas across hostnames when replicas > 1.
+  spread: false
   seccompProfile: RuntimeDefault
   image: ""
   imagePullPolicy: IfNotPresent
