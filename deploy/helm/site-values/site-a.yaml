@@ -47,6 +47,7 @@ operator-dashboard:
   enabled: true
   replicas: 2
   spread: true
+  spreadWhenUnsatisfiable: DoNotSchedule
   service: {type: NodePort, nodePort: 30081}
   nodeSelector:
     role: ingest

@@ -77,7 +77,12 @@
     "operator-dashboard": {
       "allOf": [
         {"$ref": "#/definitions/app"},
-        {"properties": {"service": {"$ref": "#/definitions/service"}}}
+        {
+          "properties": {
+            "service": {"$ref": "#/definitions/service"},
+            "spreadWhenUnsatisfiable": {"enum": ["ScheduleAnyway", "DoNotSchedule"]}
+          }
+        }
       ]
     },
     "dispatcher": {

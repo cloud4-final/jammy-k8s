@@ -68,6 +68,7 @@ operator-dashboard:
   enabled: false
   replicas: 1
   spread: false
+  spreadWhenUnsatisfiable: ScheduleAnyway
   service:
     type: ClusterIP
   resources:
