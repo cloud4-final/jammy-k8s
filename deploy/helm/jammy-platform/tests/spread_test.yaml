@@ -2,10 +2,11 @@ suite: hostname topology spreading
 templates:
   - deployment-app.yaml
 values:
-  - ../values-split.yaml
   - site-values.yaml
 tests:
   - it: omits topologySpreadConstraints when spread is false by default
+    values:
+      - ../values-split.yaml
     documentSelector:
       path: metadata.labels["app.kubernetes.io/component"]
       value: processor
@@ -13,6 +14,8 @@ tests:
       - notExists:
           path: spec.template.spec.topologySpreadConstraints
   - it: renders ScheduleAnyway topologySpreadConstraints when spread is true
+    values:
+      - ../values-split.yaml
     set:
       processor:
         replicas: 4
@@ -67,6 +70,8 @@ tests:
           path: metadata.labels["app.kubernetes.io/component"]
           value: operator-dashboard
   - it: split_values_spread_operator_dashboard
+    values:
+      - ../values-split.yaml
     set:
       operator-dashboard.enabled: true
     documentSelector:
@@ -192,7 +197,10 @@ tests:
           value:
             - maxSkew: 1
               topologyKey: kubernetes.io/hostname
-              whenUnsatisfiable: ScheduleAnyway
+              whenUnsatisfiable: DoNotSchedule
+              matchLabelKeys:
+                - pod-template-hash
+              nodeTaintsPolicy: Honor
               labelSelector:
                 matchLabels:
                   app.kubernetes.io/name: jammy-platform
@@ -203,6 +211,7 @@ tests:
           value: portal-publisher
   - it: Site B dashboard retains soft spread with split values
     values:
+      - ../values-split.yaml
       - ../../site-values/site-b.yaml
     set:
       global.image.tag: 0.1.0-1234567

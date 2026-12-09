@@ -24,6 +24,10 @@ spec:
         app.kubernetes.io/name: jammy-platform
         app.kubernetes.io/instance: {{ .Release.Name | quote }}
         app.kubernetes.io/component: portal-web
+      annotations:
+        jammy.io/site: {{ required "global.siteId is required" .Values.global.siteId | quote }}
+        jammy.io/scrape: "true"
+        jammy.io/port: {{ include "jammy.adminPort" . | quote }}
     spec:
       automountServiceAccountToken: false
       {{- with $portal.seccompProfile }}
@@ -55,7 +59,7 @@ spec:
         - name: portal-web
           image: {{ include "jammy.image" (dict "root" . "image" "portal-web" "override" $portal.image) | quote }}
           imagePullPolicy: {{ $portal.imagePullPolicy }}
-          ports: [{name: http, containerPort: 8080}]
+          ports: [{name: http, containerPort: 8080}, {name: admin, containerPort: {{ include "jammy.adminPort" . }}}]
           readinessProbe:
             httpGet: {path: /healthz, port: http}
           livenessProbe:
@@ -70,6 +74,7 @@ spec:
             capabilities:
               drop: [ALL]
           env:
+            - {name: ADMIN_PORT, value: {{ include "jammy.adminPort" . | quote }}}
             - {name: S3_BUCKET, value: {{ required "global.s3.bucket is required" $s3.bucket | quote }}}
             - {name: S3_ENDPOINT, value: {{ required "global.s3.endpoint is required" $s3.endpoint | quote }}}
             - {name: S3_REGION, value: {{ $s3.region | quote }}}

@@ -65,7 +65,16 @@
         "otlpEndpoint": {"type": "string"},
         "monitoringNamespace": {"type": "string", "pattern": "^[a-z0-9]([a-z0-9-]*[a-z0-9])?$", "maxLength": 63},
         "environment": {"type": "string", "minLength": 1},
-        "writeFence": {"type": "boolean"}
+        "writeFence": {"type": "boolean"},
+        "gateMaxPast": {"type": "string"},
+        "lease": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "fenceSeconds": {"type": ["integer", "string"]},
+            "ttlSeconds": {"type": ["integer", "string"]}
+          }
+        }
       }
     },
     "instruction-api": {

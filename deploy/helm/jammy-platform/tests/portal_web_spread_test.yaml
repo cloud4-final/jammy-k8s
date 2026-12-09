@@ -7,6 +7,7 @@ tests:
       portalWeb.enabled: true
       portalWeb.spread: true
       global.image.tag: 0.1.0-1234567
+      global.siteId: test-site
       global.s3.bucket: test-bucket
       global.s3.endpoint: https://s3.test.invalid
     documentSelector:

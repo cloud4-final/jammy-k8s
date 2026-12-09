@@ -44,6 +44,15 @@ global:
   monitoringNamespace: monitoring
   environment: production
   writeFence: false
+  # Shared GATE_MAX_PAST for ingest and processor (e.g. 24h). Empty renders nothing, so each
+  # app default (24h) applies. ingest.env / processor.env GATE_MAX_PAST still wins per service.
+  gateMaxPast: ""
+  # Shared lease timings for dispatcher and instruction-api. Empty renders nothing (app
+  # defaults 10 and 15). dispatcher.env.LEASE_FENCE_SECONDS / LEASE_TTL_SECONDS wins and is
+  # copied to instruction-api, so the two never diverge.
+  lease:
+    fenceSeconds: ""
+    ttlSeconds: ""
 
 siteAResources:
   enabled: false
@@ -201,12 +210,15 @@ evt-relay:
 
 migrate:
   enabled: true
+  activeDeadlineSeconds: 300
   resources:
     requests: {cpu: 100m, memory: 64Mi}
     limits: {cpu: "1", memory: 256Mi}
   nodeSelector: {}
   tolerations: []
-  env: {}
+  env:
+    PGOPTIONS: "-c lock_timeout=3000 -c statement_timeout=10000"
+    PGCONNECT_TIMEOUT: "3"
 
 portalWeb:
   enabled: false

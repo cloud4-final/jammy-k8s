@@ -11,6 +11,7 @@ metadata:
     helm.sh/hook-delete-policy: before-hook-creation,hook-succeeded
 spec:
   backoffLimit: 0
+  activeDeadlineSeconds: {{ .activeDeadlineSeconds }}
   template:
     spec:
       {{- include "jammy.podSettings" (dict "root" $ "app" . "nodeSelector" .nodeSelector) | nindent 6 }}
