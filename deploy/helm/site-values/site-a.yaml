@@ -33,8 +33,10 @@ siteAResources:
   enabled: true
 
 instruction-api:
-  replicas: 2
+  replicas: 3
   spread: true
+  spreadWhenUnsatisfiable: DoNotSchedule
+  spreadNodeTaintsPolicy: Honor
   nodeSelector:
     jammy.io/role: app
   service:
@@ -102,8 +104,10 @@ processor:
   impl: go
   replicas: 4
   spread: true
+  spreadWhenUnsatisfiable: DoNotSchedule
+  spreadNodeTaintsPolicy: Honor
   nodeSelector:
-    role: ingest
+    jammy.io/role: app
   env:
     DB_POOL_MAX: "6"
     FETCH_BATCH: "256"
@@ -125,8 +129,10 @@ archiver:
         jammy.io/ingest-instance: a2
 
 portal-publisher:
-  replicas: 2
+  replicas: 3
   spread: true
+  spreadWhenUnsatisfiable: DoNotSchedule
+  spreadNodeTaintsPolicy: Honor
   nodeSelector:
     jammy.io/role: app
   env:

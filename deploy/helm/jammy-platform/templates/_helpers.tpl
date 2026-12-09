@@ -422,10 +422,13 @@ spec:
       topologySpreadConstraints:
         - maxSkew: 1
           topologyKey: kubernetes.io/hostname
-          {{- if and (eq $svc "operator-dashboard") (eq $app.spreadWhenUnsatisfiable "DoNotSchedule") }}
+          {{- if eq (default "ScheduleAnyway" $app.spreadWhenUnsatisfiable) "DoNotSchedule" }}
           whenUnsatisfiable: DoNotSchedule
           matchLabelKeys:
             - pod-template-hash
+          {{- with $app.spreadNodeTaintsPolicy }}
+          nodeTaintsPolicy: {{ . }}
+          {{- end }}
           {{- else }}
           whenUnsatisfiable: ScheduleAnyway
           {{- end }}

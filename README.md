@@ -31,7 +31,7 @@ JAMMY 플랫폼의 Kubernetes 배포(Helm chart), 모니터링 스택, 운영 �
 | `ssh-config-handover.txt` | host·VM SSH 설정 |
 | `site-A-jammy-platform-values.yaml`, `site-B-jammy-platform-values.yaml` | `helm get values jammy-platform -n jammy` (2026-12-09, A revision 16, B revision 3) |
 | `site-A-platform-resources-values.yaml` | Site A egress NetworkPolicy 두 개의 `spec`과 `s3-main-ca` 인증서. Site A `jammy-platform` 배포에 필수 (2026-12-08, live에서 생성) |
-| `site-A-dispatcher-test-restore.yaml` | Site A `dispatcher` 테스트 Deployment. Site A `jammy-platform` upgrade·rollback 뒤 `kubectl replace`로 복원 |
+| `site-A-dispatcher-test-restore.yaml` | revision 17 이전의 Site A `dispatcher` 테스트 Deployment. **사용 중단**: 다시 적용하면 Helm이 관리하는 `dispatcher`를 덮어씁니다. 원복은 `helm rollback`을 사용합니다 |
 | `site-A-monitoring-values.yaml`, `site-B-monitoring-values.yaml` | `helm get values monitoring -n monitoring` (2026-12-09, A revision 9, B revision 8) |
 
 values 파일은 인계 시점의 사본입니다. 배포 명령은 항상 현재 release에서 values를 다시 읽습니다. cluster를 새로 만들 때 이 사본을 씁니다.
@@ -105,63 +105,41 @@ ARGS=(deploy/helm/jammy-platform -n jammy
   --set-string "portalWeb.image=ghcr.io/cloud4-final/jammy-application/portal-web:$IMAGE_TAG"
   --set-string "migrate.env.PGOPTIONS=-c lock_timeout=3000 -c statement_timeout=10000"
   --set-string "migrate.env.PGCONNECT_TIMEOUT=3"
-  --set dispatcher.replicas=0)   # 테스트 dispatcher를 쓰는 동안 유지합니다 (아래 설명)
+  -f <Site A 비공개 values>)   # dispatcher Roles Anywhere·lease·SQS 값 (아래 Roles Anywhere 절)
 ```
 
-Site A의 live `dispatcher`는 Helm release와 다른 테스트 spec입니다(`jammy-dispatcher-roles-anywhere:1208-amd64`, replica 2, `LEASE_MODE=dynamodb`). release에는 `dispatcher.replicas=0`으로 기록합니다. upgrade는 live Deployment에서 release manifest에 있는 필드(image, replica, `LEASE_MODE` 등)를 release 값으로 바꾸므로, 끝난 직후 `site-A-dispatcher-test-restore.yaml`로 복원합니다. 그 사이에는 `dispatcher`가 중단됩니다(2026-12-08 23:41 KST Site A 배포에서 약 23초 이내. Site B는 같은 날 23:39 KST에 배포).
+2026-12-09 revision 17부터 Site A `dispatcher`는 Helm이 관리합니다. Roles Anywhere, `LEASE_MODE=dynamodb`, 이미지 digest는 비공개 values에 있습니다. 테스트 Deployment와 `site-A-dispatcher-test-restore.yaml` 복원 절차는 더 이상 쓰지 않습니다. DynamoDB lease를 가진 리더 1개만 지시를 처리하므로, 배포 전에 `dispatcher`를 0으로 줄이지 않습니다.
 
-적용 전에 비교합니다. `portal-web`이 지워지거나 archiver의 `S3_ENDPOINT`가 빠지는 diff가 있으면 중단합니다. 복원 파일과 live가 다르면(`kubectl diff`에 출력이 있으면) 복원 파일을 먼저 갱신합니다.
+적용 전에 비교합니다. `portal-web`이 지워지거나 archiver의 `S3_ENDPOINT`가 빠지는 diff가 있으면 중단합니다.
 
 ```sh
-kubectl diff -f ~/jammy-handover-secrets/site-A-dispatcher-test-restore.yaml
 diff <(helm get manifest jammy-platform -n jammy) <(helm template jammy-platform "${ARGS[@]}")
-helm template jammy-platform "${ARGS[@]}" | grep -c 'name: jammy-platform-portal-web'   # 4 (Deployment, Service)
+helm template jammy-platform "${ARGS[@]}" | grep -c 'name: jammy-platform-portal-web'   # Deployment, Service, PodDisruptionBudget(replica 2개 이상)
 helm template jammy-platform "${ARGS[@]}" | grep -c 'name: S3_ENDPOINT'                 # 4 (archiver-a1, a2, portal-publisher, portal-web)
 helm upgrade jammy-platform "${ARGS[@]}" --server-side=false --dry-run=server >/dev/null && echo OK
 ```
 
-적용하고 바로 복원합니다. upgrade가 실패해도 복원 명령은 실행합니다.
+적용하고 확인합니다. 배포 직전 revision을 기록해 원복 기준으로 씁니다.
 
 ```sh
+helm history jammy-platform -n jammy --max 1
 helm upgrade jammy-platform "${ARGS[@]}" --server-side=false --timeout 10m
-kubectl replace -f ~/jammy-handover-secrets/site-A-dispatcher-test-restore.yaml
 kubectl -n jammy rollout status deploy/jammy-platform-dispatcher
-kubectl -n jammy get deploy
-```
-
-테스트를 끝내고 Helm `dispatcher`로 돌아갈 때는 `ARGS`에서 `--set dispatcher.replicas=0`을 빼고, 복원 명령은 실행하지 않습니다. `--server-side=false` upgrade는 manifest에 없는 live 전용 필드를 지우지 않으므로, 테스트 Deployment를 지우고 upgrade로 다시 만듭니다. 남는 필드는 env `SQS_QUEUE_URL`, `LEASE_HOLDER`, `LEASE_TABLE`, `LEASE_AUTO_ACQUIRE`, `AWS_*`와 volume·mount `aws-config`(`jammy-aws-config`), `aws-cert`(`jammy-site-a-cert`)입니다. 삭제부터 새 Pod가 뜰 때까지 `dispatcher`는 중단됩니다.
-
-```sh
-kubectl -n jammy delete deploy/jammy-platform-dispatcher --ignore-not-found --cascade=foreground --timeout=120s &&
-helm upgrade jammy-platform "${ARGS[@]}" --server-side=false --timeout 10m
-```
-
-upgrade 뒤 확인합니다. 두 번째 명령은 아무것도 출력하지 않아야 합니다.
-
-```sh
-kubectl -n jammy rollout status deploy/jammy-platform-dispatcher
-kubectl -n jammy get deploy jammy-platform-dispatcher -o json |
-  jq -r '.spec.template.spec | (.containers[0].env[].name | select(test("^(SQS_QUEUE_URL|LEASE_HOLDER|LEASE_TABLE|LEASE_AUTO_ACQUIRE|AWS_)"))), (.volumes[]?.name | select(startswith("aws-")))'
-```
-
-Helm `dispatcher`는 `LEASE_MODE=disabled`라서 새 Pod와 옛 Pod가 겹치면 명령이 중복될 수 있습니다. 복귀한 뒤의 배포는 먼저 0으로 줄입니다.
-
-```sh
-kubectl -n jammy scale deploy/jammy-platform-dispatcher --replicas=0 &&
-kubectl -n jammy wait --for=delete pod -l app.kubernetes.io/component=dispatcher --timeout=120s &&
-helm upgrade jammy-platform "${ARGS[@]}" --server-side=false --timeout 10m
+kubectl -n jammy get pods -o wide
 ```
 
 > 이력: Site A 리소스 세 개는 revision 16에서 Helm에 편입했습니다(`helm.sh/resource-policy=keep` annotation, `--take-ownership` 1회). 다시 할 필요는 없습니다.
 
 #### Site A dispatcher Roles Anywhere 편입
 
+> 이력: 이 절은 2026-12-09 revision 17에서 마친 최초 편입 절차입니다. 이후 배포와 원복은 위 Site A 배포·rollback 절을 따르고, 테스트 이미지와 복원 파일은 쓰지 않습니다.
+
 `dispatcher.aws.rolesAnywhere`는 Site A의 비공개 values 파일에서 활성화합니다. 아래 키의 실제 값은 저장소 밖에서 관리합니다. 이 절의 Site A `ARGS`에는 비공개 values 파일을 추가하고, 테스트 dispatcher 유지에 쓰던 `--set dispatcher.replicas=0`은 뺍니다. 활성화할 때는 비공개 파일의 `dispatcher.replicas: 2`를 렌더에서 확인합니다.
 
 | 위치 | 필수 항목 |
 | --- | --- |
 | `dispatcher.aws.rolesAnywhere` | `enabled: true`, `image`(서명 도우미 포함 linux/amd64 이미지의 `@sha256:…` digest), `region`, `trustAnchorArn`, `profileArn`, `roleArn`, `certSecretName`(기존 TLS Secret) |
-| `dispatcher` | `replicas: 2` |
+| `dispatcher` | `replicas: 3` (app 노드 3대에 1개씩, replica 2개 이상이면 차트가 hostname anti-affinity를 강제) |
 | `dispatcher.env` | `LEASE_MODE`, `LEASE_TABLE`, `LEASE_HOLDER`, `LEASE_AUTO_ACQUIRE`, `SQS_QUEUE_URL`, `PLANT_GATEWAY_URL`(현재 운영의 `LIVE` 값) |
 
 실제 A 복원 파일과 `helperPath`, `configMountPath`, `certMountPath`, lease·SQS 값을 대조합니다. 현재 `PLANT_GATEWAY_URL`은 위 Site A 준비 단계의 `LIVE` 조회와 같은 값인지 확인합니다.
@@ -238,22 +216,12 @@ helm rollback jammy-platform <N> -n jammy --server-side=false --timeout 10m
 
 ### Site A rollback
 
-테스트 `dispatcher`를 쓰는 동안에는 배포와 같은 순서를 씁니다. `<N>`은 release에 `dispatcher.replicas=0`이 기록된 revision만 고릅니다(`helm get values`로 확인). `kubectl diff`에 출력이 있으면 복원 파일을 먼저 갱신합니다. rollback이 실패해도 복원 명령은 실행합니다.
+`<N>`은 배포 직전에 기록한 revision입니다. revision 17 이상을 고릅니다. revision 16 이하는 Helm `dispatcher`가 0개라 지시 처리가 멈추고, 이전 복원 파일 절차는 쓰지 않습니다.
 
 ```sh
-kubectl diff -f ~/jammy-handover-secrets/site-A-dispatcher-test-restore.yaml
 helm rollback jammy-platform <N> -n jammy --server-side=false --timeout 10m
-kubectl replace -f ~/jammy-handover-secrets/site-A-dispatcher-test-restore.yaml
 kubectl -n jammy rollout status deploy/jammy-platform-dispatcher
-```
-
-Helm `dispatcher`로 돌아간 뒤에는 `dispatcher`를 0으로 줄인 뒤 rollback하고 1로 되돌립니다. 복원 명령은 실행하지 않습니다.
-
-```sh
-kubectl -n jammy scale deploy/jammy-platform-dispatcher --replicas=0 &&
-kubectl -n jammy wait --for=delete pod -l app.kubernetes.io/component=dispatcher --timeout=120s &&
-helm rollback jammy-platform <N> -n jammy --server-side=false --timeout 10m &&
-kubectl -n jammy scale deploy/jammy-platform-dispatcher --replicas=1
+kubectl -n jammy get pods -o wide
 ```
 
 ## 모니터링 확인

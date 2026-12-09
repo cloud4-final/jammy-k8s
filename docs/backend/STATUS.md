@@ -35,7 +35,7 @@ Site A는 Deployment 10개, Pod 17개가 모두 Running입니다.
 | `operator-dashboard` | 2 | |
 | `portal-publisher` | 2 | |
 | `portal-web` | 1 | `app-main`에 고정 |
-| `dispatcher` | 2 | 테스트 spec: `jammy-dispatcher-roles-anywhere:1208-amd64`, `LEASE_MODE=dynamodb`. Helm release에는 `replicas=0`으로 기록. upgrade·rollback 뒤 복원합니다 (README) |
+| `dispatcher` | 2 | 2026-12-09 revision 17부터 Helm 관리(Roles Anywhere, `LEASE_MODE=dynamodb`). 이전 테스트 spec·복원 파일은 사용 중단 |
 
 Site B는 `instruction-api` 1, `operator-dashboard` 1이 Running이고 `dispatcher`는 대기 상태(replica 0)입니다.
 

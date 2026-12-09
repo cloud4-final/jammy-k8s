@@ -1,9 +1,13 @@
 portalWeb:
   enabled: true
+  replicas: 3
+  spread: true
+  spreadWhenUnsatisfiable: DoNotSchedule
+  spreadNodeTaintsPolicy: Honor
   # Preserve the deployed Pod template. Remove this override in a planned portal rollout.
   seccompProfile: ""
   nodeSelector:
-    kubernetes.io/hostname: app-main
+    jammy.io/role: app
   reports:
     prefix: settlement/
   service:
