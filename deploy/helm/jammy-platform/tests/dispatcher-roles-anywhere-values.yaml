@@ -1,0 +1,15 @@
+dispatcher:
+  env:
+    LEASE_MODE: dynamodb
+    LEASE_TABLE: example-lease
+    LEASE_HOLDER: A
+    LEASE_AUTO_ACQUIRE: "false"
+    SQS_QUEUE_URL: https://sqs.ap-northeast-2.amazonaws.com/000000000000/example.fifo
+  aws:
+    rolesAnywhere:
+      enabled: true
+      image: ghcr.io/example/dispatcher@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+      region: ap-northeast-2
+      trustAnchorArn: arn:aws:rolesanywhere:ap-northeast-2:000000000000:trust-anchor/example-anchor
+      profileArn: arn:aws:rolesanywhere:ap-northeast-2:000000000000:profile/example-profile
+      roleArn: arn:aws:iam::000000000000:role/example-dispatcher

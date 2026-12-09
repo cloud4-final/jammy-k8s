@@ -46,7 +46,7 @@ securityContext:
   runAsNonRoot: true
   seccompProfile:
     type: RuntimeDefault
-  {{- if .stageDir }}
+  {{- if or .stageDir .awsRolesAnywhere }}
   fsGroup: 65532
   {{- end }}
 {{- with .root.Values.global.imagePullSecrets }}
@@ -109,6 +109,12 @@ tolerations:
 {{- index $services . | toJson -}}
 {{- end -}}
 
+{{- define "jammy.dispatcherAwsConfig" -}}
+[{{ if eq .profile "default" }}default{{ else }}profile {{ .profile }}{{ end }}]
+region = {{ .region }}
+credential_process = {{ .helperPath }} credential-process --certificate {{ .certMountPath }}/tls.crt --private-key {{ .certMountPath }}/tls.key --trust-anchor-arn {{ .trustAnchorArn }} --profile-arn {{ .profileArn }} --role-arn {{ .roleArn }}
+{{- end -}}
+
 {{- define "jammy.workload" -}}
 {{- $root := .root -}}
 {{- $global := $root.Values.global -}}
@@ -133,6 +139,9 @@ tolerations:
 {{- $natsCreds := and $nats $global.nats.existingSecret -}}
 {{- $http := $capabilities.http -}}
 {{- $dispatcherHA := and (eq $svc "dispatcher") (gt (int $app.replicas) 1) -}}
+{{- $roles := default dict (get (default dict $root.Values.dispatcher.aws) "rolesAnywhere") -}}
+{{- $awsRolesAnywhere := and (eq $svc "dispatcher") (default false $roles.enabled) -}}
+{{- $imageOverride := "" -}}
 {{- $apiHA := and (eq $svc "instruction-api") (gt (int $app.replicas) 1) -}}
 {{- $image := $svc -}}
 {{- if $pipeline }}
@@ -141,6 +150,13 @@ tolerations:
 {{- $httpPort := include "jammy.httpPort" . -}}
 {{- $adminPort := include "jammy.adminPort" . -}}
 {{- $env := deepCopy $app.env -}}
+{{- if $awsRolesAnywhere -}}
+  {{- range $key := list "AWS_ACCESS_KEY_ID" "AWS_SECRET_ACCESS_KEY" "AWS_SESSION_TOKEN" "AWS_ROLE_ARN" "AWS_WEB_IDENTITY_TOKEN_FILE" "AWS_CONTAINER_CREDENTIALS_RELATIVE_URI" "AWS_CONTAINER_CREDENTIALS_FULL_URI" -}}
+    {{- if hasKey $env $key -}}
+      {{- fail (printf "dispatcher.env.%s conflicts with Roles Anywhere" $key) -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
 {{- include "jammy.validateSecretEnv" (dict "service" $svc "env" $env) -}}
 {{- if and (hasKey $env "SHUTDOWN_TIMEOUT_SECONDS") (not (regexMatch "^0*([0-9]|[12][0-9])$" (toString $env.SHUTDOWN_TIMEOUT_SECONDS))) -}}
   {{- fail (printf "%s.env.SHUTDOWN_TIMEOUT_SECONDS must be an integer from 0 to 29" $svc) -}}
@@ -315,6 +331,20 @@ tolerations:
   {{- end }}
 {{- end }}
 {{- $lease := and (eq $svc "dispatcher") (eq (toString $app.env.LEASE_MODE) "dynamodb") -}}
+{{- if $awsRolesAnywhere }}
+  {{- if not (or $lease $app.env.SQS_QUEUE_URL) }}
+    {{- fail "dispatcher.aws.rolesAnywhere requires DynamoDB lease or SQS" }}
+  {{- end }}
+  {{- if or (hasPrefix (printf "%s/" $roles.configMountPath) (printf "%s/" $roles.certMountPath)) (hasPrefix (printf "%s/" $roles.certMountPath) (printf "%s/" $roles.configMountPath)) }}
+    {{- fail "dispatcher AWS config and certificate mount paths must not overlap" }}
+  {{- end }}
+  {{- $_ := set $env "AWS_REGION" $roles.region }}
+  {{- $_ := set $env "AWS_PROFILE" $roles.profile }}
+  {{- $_ := set $env "AWS_CONFIG_FILE" (printf "%s/config" $roles.configMountPath) }}
+  {{- $_ := set $env "AWS_SHARED_CREDENTIALS_FILE" "/dev/null" }}
+  {{- $_ := set $env "AWS_EC2_METADATA_DISABLED" "true" }}
+  {{- $imageOverride = $roles.image }}
+{{- end }}
 {{- $leaderElection := has $svc (list "portal-publisher") -}}
 {{- $serviceAccount := "" -}}
 {{- if $leaderElection }}
@@ -379,8 +409,11 @@ spec:
         jammy.io/scrape: "true"
         jammy.io/port: {{ $adminPort | quote }}
         checksum/config: {{ include "jammy.configData" $root | sha256sum }}
+        {{- if $awsRolesAnywhere }}
+        checksum/dispatcher-aws-config: {{ include "jammy.dispatcherAwsConfig" $roles | sha256sum }}
+        {{- end }}
     spec:
-      {{- include "jammy.podSettings" (merge (dict "stageDir" $stageDir "tolerations" $tolerations "serviceAccount" $serviceAccount) .) | nindent 6 }}
+      {{- include "jammy.podSettings" (merge (dict "stageDir" $stageDir "tolerations" $tolerations "serviceAccount" $serviceAccount "awsRolesAnywhere" $awsRolesAnywhere) .) | nindent 6 }}
       {{- with $priorityClass }}
       priorityClassName: {{ . }}
       {{- end }}
@@ -415,7 +448,7 @@ spec:
       {{- end }}
       containers:
         - name: {{ $svc }}
-          image: {{ include "jammy.image" (dict "root" $root "image" $image) | quote }}
+          image: {{ include "jammy.image" (dict "root" $root "image" $image "override" $imageOverride) | quote }}
           securityContext:
             {{- include "jammy.security" . | nindent 12 }}
           resources:
@@ -469,7 +502,7 @@ spec:
             {{- range list "AWS_ACCESS_KEY_ID" "AWS_SECRET_ACCESS_KEY" }}
             {{- include "jammy.secretEnv" (dict "key" . "global" $global "secretName" $s3Secret "optional" (not $s3Secret)) | nindent 12 }}
             {{- end }}
-            {{- else if or $lease (and (eq $svc "dispatcher") $app.env.SQS_QUEUE_URL) }}
+            {{- else if and (not $awsRolesAnywhere) (or $lease (and (eq $svc "dispatcher") $app.env.SQS_QUEUE_URL)) }}
             {{- range list "AWS_ACCESS_KEY_ID" "AWS_SECRET_ACCESS_KEY" }}
             {{- include "jammy.secretEnv" (dict "key" . "global" $global "optional" true) | nindent 12 }}
             {{- end }}
@@ -490,6 +523,10 @@ spec:
             {{- end }}
             {{- if $s3Ca }}
             - {name: s3-ca, mountPath: /var/run/jammy/s3-ca, readOnly: true}
+            {{- end }}
+            {{- if $awsRolesAnywhere }}
+            - {name: dispatcher-aws-config, mountPath: {{ $roles.configMountPath | quote }}, readOnly: true}
+            - {name: dispatcher-aws-cert, mountPath: {{ $roles.certMountPath | quote }}, readOnly: true}
             {{- end }}
       volumes:
         - name: tmp
@@ -526,6 +563,21 @@ spec:
             name: {{ $global.s3.caConfigMap | quote }}
             items:
               - {key: {{ default "ca.crt" $global.s3.caConfigMapKey | quote }}, path: ca.crt}
+        {{- end }}
+        {{- if $awsRolesAnywhere }}
+        - name: dispatcher-aws-config
+          configMap:
+            name: {{ include "jammy.name" (dict "root" $root "component" "dispatcher-aws") }}
+            items:
+              - {key: config, path: config}
+        - name: dispatcher-aws-cert
+          secret:
+            secretName: {{ $roles.certSecretName | quote }}
+            defaultMode: 0440
+            optional: false
+            items:
+              - {key: tls.crt, path: tls.crt}
+              - {key: tls.key, path: tls.key}
         {{- end }}
 {{- end -}}
 

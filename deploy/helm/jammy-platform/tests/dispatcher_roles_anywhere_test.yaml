@@ -1,0 +1,187 @@
+suite: dispatcher Roles Anywhere
+templates:
+  - deployment-app.yaml
+  - aws-config.yaml
+values:
+  - ../../site-values/site-a.yaml
+  - ./dispatcher-roles-anywhere-values.yaml
+set:
+  global.image.tag: 0.1.0-1234567
+  global.s3.endpoint: https://s3.test.invalid
+  dispatcher.env.PLANT_GATEWAY_URL: http://gateway.test.invalid:8080
+tests:
+  - it: mounts credentials for the pinned dispatcher image without static AWS keys
+    template: deployment-app.yaml
+    documentSelector:
+      path: metadata.labels["app.kubernetes.io/component"]
+      value: dispatcher
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].image
+          value: ghcr.io/example/dispatcher@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+      - equal:
+          path: spec.template.spec.securityContext.fsGroup
+          value: 65532
+      - exists:
+          path: spec.template.metadata.annotations["checksum/dispatcher-aws-config"]
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: AWS_CONFIG_FILE, value: /etc/jammy/aws/config}
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: AWS_SHARED_CREDENTIALS_FILE, value: /dev/null}
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: AWS_PROFILE, value: jammy-roles-anywhere}
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: AWS_EC2_METADATA_DISABLED, value: "true"}
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          any: true
+          content: {name: AWS_ACCESS_KEY_ID}
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          any: true
+          content: {name: AWS_SECRET_ACCESS_KEY}
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          any: true
+          content: {name: AWS_SESSION_TOKEN}
+      - contains:
+          path: spec.template.spec.containers[0].volumeMounts
+          content: {name: dispatcher-aws-config, mountPath: /etc/jammy/aws, readOnly: true}
+      - contains:
+          path: spec.template.spec.containers[0].volumeMounts
+          content: {name: dispatcher-aws-cert, mountPath: /etc/jammy/aws-cert, readOnly: true}
+      - contains:
+          path: spec.template.spec.volumes
+          content:
+            name: dispatcher-aws-cert
+            secret:
+              secretName: jammy-site-a-cert
+              defaultMode: 288
+              optional: false
+              items:
+                - {key: tls.crt, path: tls.crt}
+                - {key: tls.key, path: tls.key}
+  - it: renders the credential process in a release-scoped ConfigMap
+    template: aws-config.yaml
+    asserts:
+      - equal:
+          path: metadata.name
+          value: RELEASE-NAME-dispatcher-aws
+      - equal:
+          path: data.config
+          value: |
+            [profile jammy-roles-anywhere]
+            region = ap-northeast-2
+            credential_process = /usr/local/bin/aws_signing_helper credential-process --certificate /etc/jammy/aws-cert/tls.crt --private-key /etc/jammy/aws-cert/tls.key --trust-anchor-arn arn:aws:rolesanywhere:ap-northeast-2:000000000000:trust-anchor/example-anchor --profile-arn arn:aws:rolesanywhere:ap-northeast-2:000000000000:profile/example-profile --role-arn arn:aws:iam::000000000000:role/example-dispatcher
+  - it: omits the ConfigMap when Roles Anywhere is disabled
+    template: aws-config.yaml
+    set:
+      dispatcher.aws.rolesAnywhere.enabled: false
+    asserts:
+      - hasDocuments:
+          count: 0
+  - it: omits the ConfigMap when the dispatcher is disabled
+    template: aws-config.yaml
+    set:
+      dispatcher.enabled: false
+    asserts:
+      - hasDocuments:
+          count: 0
+  - it: retains the existing dispatcher credential references when Roles Anywhere is disabled
+    template: deployment-app.yaml
+    set:
+      dispatcher.aws.rolesAnywhere.enabled: false
+    documentSelector:
+      path: metadata.labels["app.kubernetes.io/component"]
+      value: dispatcher
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          any: true
+          content: {name: AWS_ACCESS_KEY_ID}
+      - notContains:
+          path: spec.template.spec.containers[0].volumeMounts
+          any: true
+          content: {name: dispatcher-aws-cert}
+  - it: rejects an enabled credential process with no image digest
+    template: deployment-app.yaml
+    set:
+      dispatcher.aws.rolesAnywhere.image: ""
+    asserts:
+      - failedTemplate:
+          errorPattern: 'dispatcher.aws.rolesAnywhere.image'
+  - it: rejects a second credential provider in the dispatcher
+    template: deployment-app.yaml
+    set:
+      dispatcher.env.AWS_WEB_IDENTITY_TOKEN_FILE: /tmp/unexpected-token
+    asserts:
+      - failedTemplate:
+          errorMessage: dispatcher.env.AWS_WEB_IDENTITY_TOKEN_FILE conflicts with Roles Anywhere
+  - it: rejects an explicit AWS access key ID in the dispatcher
+    template: deployment-app.yaml
+    set:
+      dispatcher.env.AWS_ACCESS_KEY_ID: example-access-key
+    asserts:
+      - failedTemplate:
+          errorMessage: dispatcher.env.AWS_ACCESS_KEY_ID conflicts with Roles Anywhere
+  - it: rejects an explicit AWS secret access key in the dispatcher
+    template: deployment-app.yaml
+    set:
+      dispatcher.env.AWS_SECRET_ACCESS_KEY: example-secret-key
+    asserts:
+      - failedTemplate:
+          errorMessage: dispatcher.env.AWS_SECRET_ACCESS_KEY conflicts with Roles Anywhere
+  - it: rejects an explicit AWS session token in the dispatcher
+    template: deployment-app.yaml
+    set:
+      dispatcher.env.AWS_SESSION_TOKEN: example-session-token
+    asserts:
+      - failedTemplate:
+          errorMessage: dispatcher.env.AWS_SESSION_TOKEN conflicts with Roles Anywhere
+  - it: requires a DynamoDB lease or an SQS queue for Roles Anywhere
+    template: deployment-app.yaml
+    set:
+      dispatcher.env.LEASE_MODE: disabled
+      dispatcher.env.SQS_QUEUE_URL: ""
+    asserts:
+      - failedTemplate:
+          errorMessage: dispatcher.aws.rolesAnywhere requires DynamoDB lease or SQS
+  - it: rejects overlapping AWS config and certificate mount paths
+    template: deployment-app.yaml
+    set:
+      dispatcher.aws.rolesAnywhere.certMountPath: /etc/jammy/aws/cert
+    asserts:
+      - failedTemplate:
+          errorMessage: dispatcher AWS config and certificate mount paths must not overlap
+  - it: keeps the dispatcher rollout strategy and AWS mounts with two replicas
+    template: deployment-app.yaml
+    set:
+      dispatcher.replicas: 2
+    documentSelector:
+      path: metadata.labels["app.kubernetes.io/component"]
+      value: dispatcher
+    asserts:
+      - equal:
+          path: spec.replicas
+          value: 2
+      - equal:
+          path: spec.strategy
+          value:
+            type: RollingUpdate
+            rollingUpdate: {maxSurge: 0, maxUnavailable: 1}
+      - equal:
+          path: spec.template.spec.volumes[?(@.name=="dispatcher-aws-config")].configMap.name
+          value: RELEASE-NAME-dispatcher-aws
+      - equal:
+          path: spec.template.spec.volumes[?(@.name=="dispatcher-aws-cert")].secret.secretName
+          value: jammy-site-a-cert
+      - contains:
+          path: spec.template.spec.containers[0].volumeMounts
+          content: {name: dispatcher-aws-config, mountPath: /etc/jammy/aws, readOnly: true}
+      - contains:
+          path: spec.template.spec.containers[0].volumeMounts
+          content: {name: dispatcher-aws-cert, mountPath: /etc/jammy/aws-cert, readOnly: true}

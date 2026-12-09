@@ -80,7 +80,16 @@
         {"properties": {"service": {"$ref": "#/definitions/service"}}}
       ]
     },
-    "dispatcher": {"$ref": "#/definitions/app"},
+    "dispatcher": {
+      "allOf": [
+        {"$ref": "#/definitions/app"},
+        {"properties": {"aws": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {"rolesAnywhere": {"$ref": "#/definitions/dispatcherRolesAnywhere"}}
+        }}}
+      ]
+    },
     "ingest": {
       "allOf": [
         {"$ref": "#/definitions/pipelineApp"},
@@ -133,6 +142,45 @@
     "migrate": {"$ref": "#/definitions/app"}
   },
   "definitions": {
+    "dispatcherRolesAnywhere": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {"type": "boolean"},
+        "image": {"type": "string", "pattern": "^$|^[^\\s@]+@sha256:[a-f0-9]{64}$"},
+        "region": {"type": "string", "pattern": "^$|^[a-z0-9-]+$"},
+        "profile": {"type": "string", "pattern": "^[A-Za-z0-9_-]+$"},
+        "trustAnchorArn": {"type": "string", "pattern": "^$|^arn:aws(-[a-z0-9]+)?:rolesanywhere:[a-z0-9-]+:[0-9]{12}:trust-anchor/[A-Za-z0-9-]+$"},
+        "profileArn": {"type": "string", "pattern": "^$|^arn:aws(-[a-z0-9]+)?:rolesanywhere:[a-z0-9-]+:[0-9]{12}:profile/[A-Za-z0-9-]+$"},
+        "roleArn": {"type": "string", "pattern": "^$|^arn:aws(-[a-z0-9]+)?:iam::[0-9]{12}:role/[-A-Za-z0-9_+=,.@/]+$"},
+        "certSecretName": {
+          "type": "string",
+          "maxLength": 253,
+          "pattern": "^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$"
+        },
+        "helperPath": {"$ref": "#/definitions/dispatcherCredentialPath"},
+        "configMountPath": {"$ref": "#/definitions/dispatcherCredentialPath"},
+        "certMountPath": {"$ref": "#/definitions/dispatcherCredentialPath"}
+      },
+      "if": {"required": ["enabled"], "properties": {"enabled": {"const": true}}},
+      "then": {
+        "required": [
+          "image", "region", "profile", "trustAnchorArn", "profileArn", "roleArn",
+          "certSecretName", "helperPath", "configMountPath", "certMountPath"
+        ],
+        "properties": {
+          "image": {"minLength": 1},
+          "region": {"minLength": 1},
+          "trustAnchorArn": {"minLength": 1},
+          "profileArn": {"minLength": 1},
+          "roleArn": {"minLength": 1}
+        }
+      }
+    },
+    "dispatcherCredentialPath": {
+      "type": "string",
+      "pattern": "^(/[-A-Za-z0-9_][-A-Za-z0-9_.]*)+$"
+    },
     "archiverSecondary": {
       "type": "object",
       "additionalProperties": false,

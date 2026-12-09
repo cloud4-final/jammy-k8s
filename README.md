@@ -154,6 +154,37 @@ helm upgrade jammy-platform "${ARGS[@]}" --server-side=false --timeout 10m
 
 > 이력: Site A 리소스 세 개는 revision 16에서 Helm에 편입했습니다(`helm.sh/resource-policy=keep` annotation, `--take-ownership` 1회). 다시 할 필요는 없습니다.
 
+#### Site A dispatcher Roles Anywhere 편입
+
+`dispatcher.aws.rolesAnywhere`는 Site A의 비공개 values 파일에서 활성화합니다. 아래 키의 실제 값은 저장소 밖에서 관리합니다. 이 절의 Site A `ARGS`에는 비공개 values 파일을 추가하고, 테스트 dispatcher 유지에 쓰던 `--set dispatcher.replicas=0`은 뺍니다. 활성화할 때는 비공개 파일의 `dispatcher.replicas: 2`를 렌더에서 확인합니다.
+
+| 위치 | 필수 항목 |
+| --- | --- |
+| `dispatcher.aws.rolesAnywhere` | `enabled: true`, `image`(서명 도우미 포함 linux/amd64 이미지의 `@sha256:…` digest), `region`, `trustAnchorArn`, `profileArn`, `roleArn`, `certSecretName`(기존 TLS Secret) |
+| `dispatcher` | `replicas: 2` |
+| `dispatcher.env` | `LEASE_MODE`, `LEASE_TABLE`, `LEASE_HOLDER`, `LEASE_AUTO_ACQUIRE`, `SQS_QUEUE_URL`, `PLANT_GATEWAY_URL`(현재 운영의 `LIVE` 값) |
+
+실제 A 복원 파일과 `helperPath`, `configMountPath`, `certMountPath`, lease·SQS 값을 대조합니다. 현재 `PLANT_GATEWAY_URL`은 위 Site A 준비 단계의 `LIVE` 조회와 같은 값인지 확인합니다.
+
+차트는 릴리스 이름을 붙인 `jammy-platform-dispatcher-aws` ConfigMap을 만들고 기존 TLS Secret을 참조합니다. 기존 `jammy-aws-config`는 이전 dispatcher의 복원에 사용합니다. 인증서 볼륨은 읽기 전용이며, Pod 그룹 65532와 모드 `0440`으로 비루트 프로세스가 파일을 읽습니다. 이 모드에서 dispatcher는 AWS 프로필의 `credential_process`를 사용합니다.
+
+업그레이드 전에 live Deployment의 Helm 소유권을 확인합니다.
+
+```sh
+kubectl -n jammy get deploy jammy-platform-dispatcher \
+  -o jsonpath='{.metadata.annotations.meta\.helm\.sh/release-name}{"\n"}{.metadata.annotations.meta\.helm\.sh/release-namespace}{"\n"}{.metadata.labels.app\.kubernetes\.io/managed-by}{"\n"}'
+```
+
+출력 세 줄이 순서대로 `jammy-platform`, `jammy`, `Helm`일 때만 진행합니다. 필드가 없거나 값이 다르면 적용을 중단하고 소유권을 확인합니다.
+
+| 시점 | 확인 항목 |
+| --- | --- |
+| 배포 준비 | A 복원 manifest를 확보하고 배포 직전 정상 Helm revision 번호를 기록합니다. 실제 digest의 이미지에서 서명 도우미가 비루트 UID로 실행되는지, 기존 TLS Secret의 만료와 키 이름, lease·SQS 설정을 확인합니다. |
+| 렌더·검토 | dispatcher와 새 ConfigMap의 차이, 이미지 digest, 환경변수, Secret 참조, 마운트 경로를 대조합니다. Helm 서버 dry-run을 먼저 확인합니다. |
+| 승인된 배포 창 | 위의 테스트 Deployment 교체 절차대로 기존 dispatcher Deployment를 foreground 삭제하여 이전 Pod가 모두 종료된 뒤, 비공개 values를 포함해 upgrade합니다. 이 사이에 지시 처리 공백이 생깁니다. Helm이 생성한 replica 2개가 Ready인지 확인합니다. |
+| 업그레이드 후 | live Deployment와 `helm get manifest jammy-platform -n jammy`의 dispatcher Deployment에서 컨테이너별 env 이름·volumeMounts 및 Pod의 volumes를 비교합니다. 복원 파일에서만 들어온 항목이 0개인지 확인합니다. 잔존 항목이 있으면 승인된 절차로 정리한 뒤 다시 대조합니다. 이어서 lease 갱신과 승인한 시험 지시의 SQS 처리·DB 반영·설비 ACK를 확인합니다. |
+| 원복 | lease 갱신이나 시험 지시가 실패하면 새 dispatcher Pod가 종료된 뒤 배포 직전에 기록한 revision으로 `helm rollback --server-side=false`를 실행합니다. revision 16처럼 dispatcher가 0개인 revision은 인계 문서의 복원 파일을 적용해 dispatcher가 준비될 때까지 지시 처리 공백이 생깁니다. 복원 뒤 lease holder·epoch와 지시 처리를 확인합니다. |
+
 ### jammy-platform (Site B)
 
 Site B의 `dispatcher`는 대기 상태(`0/0`)입니다.

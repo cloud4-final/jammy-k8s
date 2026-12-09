@@ -89,6 +89,19 @@ dispatcher:
   env:
     LEASE_MODE: ""
     PLANT_GATEWAY_URL: ""
+  aws:
+    rolesAnywhere:
+      enabled: false
+      image: ""                   # Dispatcher image with the helper, pinned by digest.
+      region: ""
+      profile: jammy-roles-anywhere
+      trustAnchorArn: ""
+      profileArn: ""
+      roleArn: ""
+      certSecretName: jammy-site-a-cert
+      helperPath: /usr/local/bin/aws_signing_helper
+      configMountPath: /etc/jammy/aws
+      certMountPath: /etc/jammy/aws-cert
 
 ingest:
   enabled: true
