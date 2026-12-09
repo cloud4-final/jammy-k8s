@@ -33,3 +33,29 @@ tests:
               secretKeyRef:
                 name: jammy-platform-test
                 key: DATABASE_URL
+  - it: defaults to lock and statement timeouts, a connect timeout, and a deadline
+    asserts:
+      - equal:
+          path: spec.activeDeadlineSeconds
+          value: 300
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: PGOPTIONS, value: "-c lock_timeout=3000 -c statement_timeout=10000"}
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: PGCONNECT_TIMEOUT, value: "3"}
+  - it: lets values override the timeouts and the deadline
+    set:
+      migrate.activeDeadlineSeconds: 600
+      migrate.env.PGOPTIONS: "-c lock_timeout=1000"
+      migrate.env.PGCONNECT_TIMEOUT: "5"
+    asserts:
+      - equal:
+          path: spec.activeDeadlineSeconds
+          value: 600
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: PGOPTIONS, value: "-c lock_timeout=1000"}
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: PGCONNECT_TIMEOUT, value: "5"}

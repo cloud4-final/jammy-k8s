@@ -1,0 +1,32 @@
+suite: portal-web admin port
+templates:
+  - portal-web.yaml
+values:
+  - ../values-mvp.yaml
+  - site-values.yaml
+set:
+  portalWeb.enabled: true
+  global.s3.bucket: b
+  global.s3.endpoint: https://s3.example
+tests:
+  - it: exposes a named admin port, ADMIN_PORT, and scrape annotations
+    documentIndex: 0
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].ports
+          content: {name: admin, containerPort: 9090}
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: ADMIN_PORT, value: "9090"}
+      - equal:
+          path: spec.template.metadata.annotations["jammy.io/scrape"]
+          value: "true"
+      - equal:
+          path: spec.template.metadata.annotations["jammy.io/port"]
+          value: "9090"
+  - it: keeps the http probes
+    documentIndex: 0
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].readinessProbe.httpGet.path
+          value: /healthz

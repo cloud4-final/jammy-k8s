@@ -172,6 +172,21 @@ credential_process = {{ .helperPath }} credential-process --certificate {{ .cert
   {{- $_ := set $env "GOMEMLIMIT" $app.goMemLimit }}
 {{- end }}
 {{- $_ := set $env "ADMIN_PORT" $adminPort -}}
+{{- if has $svc (list "ingest" "processor") }}
+  {{- with $global.gateMaxPast }}
+    {{- if not (hasKey $env "GATE_MAX_PAST") }}
+      {{- $_ := set $env "GATE_MAX_PAST" . }}
+    {{- end }}
+  {{- end }}
+{{- end }}
+{{- if has $svc (list "dispatcher" "instruction-api") }}
+  {{- range $key, $field := dict "LEASE_FENCE_SECONDS" "fenceSeconds" "LEASE_TTL_SECONDS" "ttlSeconds" }}
+    {{- $shared := default (get (default dict $global.lease) $field) (get $root.Values.dispatcher.env $key) }}
+    {{- if $shared }}
+      {{- $_ := set $env $key $shared }}
+    {{- end }}
+  {{- end }}
+{{- end }}
 {{- $_ := set $env "OTEL_RESOURCE_ATTRIBUTES" (printf "service.version=%s,deployment.environment=%s" $global.image.tag $global.environment) -}}
 {{- if $http }}
   {{- $_ := set $env "HTTP_PORT" $httpPort }}
