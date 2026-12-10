@@ -123,7 +123,7 @@ Before enabling the dashboard, add these keys to the Secret named by `global.exi
 | --- | --- |
 | `DASHBOARD_USERS` | JSON object mapping Basic auth usernames to passwords. |
 | `DASHBOARD_HMAC_SECRET` | Dedicated signing secret for the dashboard. |
-| `HMAC_KEYS` | Existing instruction API key map. Preserve its entries and add `"dashboard"` with the same value as `DASHBOARD_HMAC_SECRET`. |
+| `HMAC_KEYS` | Existing instruction API key map. Preserve its entries and add `"dashboard"` with the same value as `DASHBOARD_HMAC_SECRET`. When `dispatcher.env.SQS_QUEUE_URL` is set, the dispatcher also mounts it as `HMAC_KEYS_FILE` to verify the command router's signature on SQS messages; the router's key ID must be in this map. |
 
 The dashboard receives the two dashboard keys as read-only files. The instruction API reads the key map at startup, so restart its Deployment after changing the key map on an existing installation.
 
