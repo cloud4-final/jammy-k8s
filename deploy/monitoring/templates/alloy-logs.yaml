@@ -90,6 +90,35 @@ data:
         node = sys.env("NODE_NAME"),
       }
     }
+    {{- if .Values.alloyOtlp.enabled }}
+
+    // App traces only: logs and metrics have no output, so OTLP logs are not forwarded.
+    otelcol.receiver.otlp "apps" {
+      grpc {
+        endpoint = "0.0.0.0:4317"
+      }
+
+      output {
+        traces = [otelcol.processor.batch.apps.input]
+      }
+    }
+
+    otelcol.processor.batch "apps" {
+      output {
+        traces = [otelcol.exporter.otlp.tempo.input]
+      }
+    }
+
+    otelcol.exporter.otlp "tempo" {
+      client {
+        endpoint = {{ required "alloyOtlp.tempoEndpoint is required" .Values.alloyOtlp.tempoEndpoint | quote }}
+
+        tls {
+          insecure = true
+        }
+      }
+    }
+    {{- end }}
 {{ if .Values.alloyLogs.enabled }}
 ---
 apiVersion: apps/v1
@@ -113,7 +142,11 @@ spec:
   template:
     metadata:
       annotations:
-        checksum/alloy-output: {{ list .Values.site .Values.alloyLogs.endpoint | toJson | sha256sum | quote }}
+        {{- $alloyOutput := list .Values.site .Values.alloyLogs.endpoint }}
+        {{- if .Values.alloyOtlp.enabled }}
+        {{- $alloyOutput = append $alloyOutput .Values.alloyOtlp.tempoEndpoint }}
+        {{- end }}
+        checksum/alloy-output: {{ $alloyOutput | toJson | sha256sum | quote }}
       labels:
         app: alloy-logs
         app.kubernetes.io/name: alloy-logs
@@ -135,6 +168,12 @@ spec:
             - --storage.path=/tmp/alloy-data
             - --server.http.listen-addr=127.0.0.1:12345
             - --stability.level=experimental
+          {{- if .Values.alloyOtlp.enabled }}
+          ports:
+            - name: otlp-grpc
+              containerPort: 4317
+              protocol: TCP
+          {{- end }}
           env:
             - name: NODE_NAME
               valueFrom:
@@ -187,4 +226,24 @@ spec:
         - name: data
           emptyDir:
             sizeLimit: 256Mi
+{{- if .Values.alloyOtlp.enabled }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: alloy-otlp
+  namespace: {{ .Release.Namespace }}
+  labels:
+    app.kubernetes.io/name: alloy-logs
+    app.kubernetes.io/instance: {{ .Release.Name }}
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: alloy-logs
+  ports:
+    - name: otlp-grpc
+      port: 4317
+      targetPort: otlp-grpc
+      protocol: TCP
+{{- end }}
 {{ end }}
