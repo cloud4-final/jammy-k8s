@@ -1,0 +1,70 @@
+{{- /*
+Replays Site B raw-b to Site A ingest after A returns (b-continuous-intake v3.2, S2).
+Run on demand: enable, helm upgrade, wait for the Job, then disable again.
+It never deletes from raw-b; see the replayer README in jammy-application.
+*/ -}}
+{{- with .Values.replayer }}
+{{- if .enabled }}
+{{- include "jammy.validateSecretEnv" (dict "service" "replayer" "env" .env) }}
+{{- range $key := list "REPLAY_TARGETS" "REPLAY_LEASE_HOLDER" "LEASE_TABLE" "AWS_REGION" }}
+{{- $_ := required (printf "replayer.env.%s is required" $key) (index $.Values.replayer.env $key) }}
+{{- end }}
+{{- $global := $.Values.global }}
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ include "jammy.name" (dict "root" $ "component" "replayer") }}
+  namespace: {{ include "jammy.namespace" $ }}
+spec:
+  backoffLimit: 0
+  activeDeadlineSeconds: {{ .activeDeadlineSeconds }}
+  template:
+    spec:
+      {{- include "jammy.podSettings" (dict "root" $ "app" . "nodeSelector" .nodeSelector) | nindent 6 }}
+      restartPolicy: Never
+      containers:
+        - name: replayer
+          image: {{ include "jammy.image" (dict "root" $ "image" "replayer-go") | quote }}
+          securityContext:
+            {{- include "jammy.security" $ | nindent 12 }}
+          resources:
+            {{- toYaml .resources | nindent 12 }}
+          env:
+            - {name: SITE_ID, value: {{ $global.siteId | quote }}}
+            - {name: REPLAY_KEYS_FILE, value: /var/run/jammy/replay/keys.json}
+            {{- if not $global.nats.urlSecretKey }}
+            - {name: NATS_URL, value: {{ required "global.nats.url is required for the replayer" $global.nats.url | quote }}}
+            {{- end }}
+            {{- if $global.nats.existingSecret }}
+            - {name: NATS_CREDS_FILE, value: /var/run/jammy/nats/credentials}
+            {{- end }}
+            {{- range $key, $value := .env }}
+            - name: {{ $key }}
+              value: {{ $value | toString | quote }}
+            {{- end }}
+            {{- with $global.nats.urlSecretKey }}
+            {{- include "jammy.secretEnv" (dict "envKey" "NATS_URL" "key" . "global" $global) | nindent 12 }}
+            {{- end }}
+            {{- range list "AWS_ACCESS_KEY_ID" "AWS_SECRET_ACCESS_KEY" }}
+            {{- include "jammy.secretEnv" (dict "key" . "global" $global "optional" true) | nindent 12 }}
+            {{- end }}
+          volumeMounts:
+            - {name: replay-keys, mountPath: /var/run/jammy/replay, readOnly: true}
+            {{- if $global.nats.existingSecret }}
+            - {name: nats, mountPath: /var/run/jammy/nats, readOnly: true}
+            {{- end }}
+      volumes:
+        - name: replay-keys
+          secret:
+            secretName: {{ required "replayer.keysSecret is required" .keysSecret | quote }}
+            items:
+              - {key: REPLAY_HMAC_KEYS, path: keys.json}
+        {{- if $global.nats.existingSecret }}
+        - name: nats
+          secret:
+            secretName: {{ $global.nats.existingSecret | quote }}
+            items:
+              - {key: NATS_CREDS, path: credentials}
+        {{- end }}
+{{- end }}
+{{- end }}

@@ -237,6 +237,26 @@ migrate:
     PGOPTIONS: "-c lock_timeout=3000 -c statement_timeout=10000"
     PGCONNECT_TIMEOUT: "3"
 
+# Site B replayer Job (b-continuous-intake v3.2): replays raw-b to Site A ingest
+# after A returns. Off by default; enable for one run, then disable. Requires
+# env REPLAY_TARGETS (comma-separated A ingest base URLs), REPLAY_LEASE_HOLDER
+# (Site A's lease holder), LEASE_TABLE and AWS_REGION, and keysSecret: a Secret whose key
+# REPLAY_HMAC_KEYS holds {"replay": "<secret>"}, the same key Site A ingest
+# mounts as INGEST_REPLAY_KEYS_FILE. AWS credentials for the read-only lease
+# check come from global.existingSecret, as for the dispatcher.
+replayer:
+  enabled: false
+  keysSecret: ""
+  activeDeadlineSeconds: 86400
+  resources:
+    requests: {cpu: 50m, memory: 64Mi}
+    limits: {cpu: 500m, memory: 512Mi}
+  nodeSelector: {}
+  tolerations: []
+  env:
+    REPLAY_STREAM: raw-b
+    REPLAY_RATE_PER_SECOND: "5"
+
 portalWeb:
   enabled: false
   replicas: 1

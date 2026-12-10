@@ -158,7 +158,8 @@
     },
     "portal-publisher": {"$ref": "#/definitions/app"},
     "evt-relay": {"$ref": "#/definitions/app"},
-    "migrate": {"$ref": "#/definitions/app"}
+    "migrate": {"$ref": "#/definitions/app"},
+    "replayer": {"$ref": "#/definitions/app"}
   },
   "definitions": {
     "dispatcherRolesAnywhere": {
