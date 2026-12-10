@@ -1,0 +1,44 @@
+suite: otel-traces overlay
+templates:
+  - deployment-app.yaml
+values:
+  - ../../site-values/site-b.yaml
+  - ../../site-values/otel-traces.yaml
+set:
+  global.image.tag: 0.1.0-1234567
+  dispatcher.env.PLANT_GATEWAY_URL: http://gateway.test.invalid:8080
+tests:
+  - it: exports instruction-api and dispatcher traces through alloy with logs off
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: OTEL_EXPORTER_OTLP_ENDPOINT, value: "http://alloy-otlp.monitoring.svc.cluster.local:4317"}
+        documentSelector:
+          path: metadata.labels["app.kubernetes.io/component"]
+          value: instruction-api
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: OTEL_LOGS_EXPORTER, value: "none"}
+        documentSelector:
+          path: metadata.labels["app.kubernetes.io/component"]
+          value: dispatcher
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: OTEL_TRACES_SAMPLER_ARG, value: "0.1"}
+        documentSelector:
+          path: metadata.labels["app.kubernetes.io/component"]
+          value: dispatcher
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: LEASE_HOLDER, value: "B"}
+        documentSelector:
+          path: metadata.labels["app.kubernetes.io/component"]
+          value: dispatcher
+  - it: leaves other services without an OTLP endpoint
+    asserts:
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          content: {name: OTEL_EXPORTER_OTLP_ENDPOINT, value: "http://alloy-otlp.monitoring.svc.cluster.local:4317"}
+        documentSelector:
+          path: metadata.labels["app.kubernetes.io/component"]
+          value: operator-dashboard

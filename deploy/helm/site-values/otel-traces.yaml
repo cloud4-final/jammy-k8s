@@ -1,0 +1,17 @@
+# Trace export for instruction-api and dispatcher (Tempo link, 2026-12-11).
+# Layer after the site values: -f <site values> -f deploy/helm/site-values/otel-traces.yaml
+# Needs the monitoring release with alloyOtlp.enabled=true (Service alloy-otlp) and an
+# app image that honours OTEL_LOGS_EXPORTER=none. Rollback: upgrade without this file.
+instruction-api:
+  env:
+    OTEL_EXPORTER_OTLP_ENDPOINT: http://alloy-otlp.monitoring.svc.cluster.local:4317
+    OTEL_LOGS_EXPORTER: none
+    OTEL_TRACES_SAMPLER: parentbased_traceidratio
+    OTEL_TRACES_SAMPLER_ARG: "0.1"
+
+dispatcher:
+  env:
+    OTEL_EXPORTER_OTLP_ENDPOINT: http://alloy-otlp.monitoring.svc.cluster.local:4317
+    OTEL_LOGS_EXPORTER: none
+    OTEL_TRACES_SAMPLER: parentbased_traceidratio
+    OTEL_TRACES_SAMPLER_ARG: "0.1"
