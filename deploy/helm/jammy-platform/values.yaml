@@ -97,6 +97,7 @@ dispatcher:
   nodeSelector: {}
   tolerations: []
   env:
+    ALLOCATION_STATE_MAX_AGE: "900s"
     LEASE_MODE: ""
     PLANT_GATEWAY_URL: ""
   aws:
