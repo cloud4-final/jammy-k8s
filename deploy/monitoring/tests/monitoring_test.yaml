@@ -494,6 +494,40 @@ tests:
           path: data["config.alloy"]
           pattern: 'loki\.source\.journal "k3s_agent"'
 
+  - it: drops k3s control-plane histograms from the kubelet job and keeps the summary series
+    template: configmap-scrape.yaml
+    asserts:
+      - matchRegex:
+          path: data["scrape.yml"]
+          pattern: '- action: drop\n\s+if: ''\{__name__=~"\(apiserver\|etcd\|scheduler\|workqueue\|rest_client\)_\.\+", __name__!~"apiserver_request_total\|apiserver_current_inflight_requests\|scheduler_pending_pods\|scheduler_schedule_attempts_total\|workqueue_depth"\}'''
+      - matchRegex:
+          path: data["scrape.yml"]
+          pattern: 'job_name: kubelet\n(?:.*\n)*?\s+metric_relabel_configs:\n(?:\s+#.*\n)+\s+- action: drop\n(?:.*\n)*?\s+- job_name: cadvisor'
+
+  - it: keeps node_systemd_unit_state only for data-plane units on data VMs
+    template: configmap-scrape.yaml
+    set:
+      dataVmExporter.targets:
+        - name: db-main
+          address: db-main.example.invalid:9100
+    asserts:
+      - matchRegex:
+          path: data["scrape.yml"]
+          pattern: 'if: ''\{__name__="node_systemd_unit_state", name!~"\(k3s\|k3s-agent\|containerd\|docker\|tailscaled\|wg-quick@\.\+\|postgresql\(@\.\+\)\?\|pgbackrest-backup@\.\+\|nats-server\|'
+
+  - it: drops info-level k3s server journal lines and leaves the agent source unfiltered
+    template: alloy-logs.yaml
+    asserts:
+      - matchRegex:
+          path: data["config.alloy"]
+          pattern: 'matches       = "_SYSTEMD_UNIT=k3s\.service"\n.*\n\s+forward_to    = \[loki\.process\.k3s_server\.receiver\]'
+      - matchRegex:
+          path: data["config.alloy"]
+          pattern: 'loki\.process "k3s_server" \{\n\s+stage\.drop \{\n\s+expression = "\^\(I\[0-9\]\{4\} \|time='
+      - matchRegex:
+          path: data["config.alloy"]
+          pattern: 'matches       = "_SYSTEMD_UNIT=k3s-agent\.service"\n.*\n\s+forward_to    = \[loki\.write\.victorialogs\.receiver\]'
+
   - it: renders postgres custom queries ConfigMap and mount when enabled
     templates:
       - postgres-exporter.yaml

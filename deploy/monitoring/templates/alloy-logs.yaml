@@ -66,7 +66,17 @@ data:
       max_age       = "12h"
       matches       = "_SYSTEMD_UNIT=k3s.service"
       relabel_rules = loki.relabel.journal.rules
-      forward_to    = [loki.write.victorialogs.receiver]
+      forward_to    = [loki.process.k3s_server.receiver]
+    }
+
+    // k3s.service runs only on control-plane nodes. Drop its info-level chatter (klog I lines,
+    // logrus level=info such as COMPACT and ETCDSnapshotFile reconcile, embedded etcd JSON info
+    // such as snapshot and purge). Warning and error lines are kept.
+    loki.process "k3s_server" {
+      stage.drop {
+        expression = "^(I[0-9]{4} |time=\"[^\"]*\" level=info |\\{\"level\":\"info\")"
+      }
+      forward_to = [loki.write.victorialogs.receiver]
     }
 
     loki.source.journal "k3s_agent" {
