@@ -90,6 +90,12 @@ data:
             target_label: target
           - target_label: site
             replacement: {{ .Values.site | quote }}
+        metric_relabel_configs:
+          # k3s exposes its embedded apiserver, etcd client, scheduler and controller metrics on
+          # kubelet /metrics. No dashboard or alert reads their histograms, so keep only the summary
+          # series below and drop the rest of these families (~161k of ~186k kubelet series on 2026-12-11).
+          - action: drop
+            if: '{__name__=~"(apiserver|etcd|scheduler|workqueue|rest_client)_.+", __name__!~"apiserver_request_total|apiserver_current_inflight_requests|scheduler_pending_pods|scheduler_schedule_attempts_total|workqueue_depth"}'
       - job_name: cadvisor
         scheme: https
         scrape_interval: 15s
@@ -115,6 +121,10 @@ data:
               node: {{ .name | quote }}
               target: {{ .name | quote }}
           {{- end }}
+        metric_relabel_configs:
+          # Keep node_systemd_unit_state only for the units that run the data plane.
+          - action: drop
+            if: '{__name__="node_systemd_unit_state", name!~"(k3s|k3s-agent|containerd|docker|tailscaled|wg-quick@.+|postgresql(@.+)?|pgbackrest-backup@.+|nats-server|prometheus-node-exporter|prometheus-postgres-exporter|chrony|systemd-timesyncd|ssh)\\.service"}'
       {{- end }}
       {{- if .Values.garageExporter.targets }}
       - job_name: garage
