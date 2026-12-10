@@ -568,3 +568,31 @@ tests:
       - matchRegex:
           path: data["scrape.yml"]
           pattern: 'target: jammy-load'
+
+  - it: omits the airflow scrape job when targets are empty
+    template: configmap-scrape.yaml
+    asserts:
+      - notMatchRegex:
+          path: data["scrape.yml"]
+          pattern: 'job_name: airflow'
+
+  - it: renders the airflow scrape job when targets are provided
+    template: configmap-scrape.yaml
+    set:
+      site: jammy-b
+      airflowExporter.targets:
+        - name: airflow-b1
+          address: airflow-b1-statsd.airflow-test.svc.cluster.local:9102
+    asserts:
+      - matchRegex:
+          path: data["scrape.yml"]
+          pattern: 'job_name: airflow'
+      - matchRegex:
+          path: data["scrape.yml"]
+          pattern: 'airflow-b1-statsd\.airflow-test\.svc\.cluster\.local:9102'
+      - matchRegex:
+          path: data["scrape.yml"]
+          pattern: 'site: "jammy-b"'
+      - matchRegex:
+          path: data["scrape.yml"]
+          pattern: 'target: "airflow-b1"'
