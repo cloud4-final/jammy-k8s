@@ -1,0 +1,113 @@
+suite: replayer job
+templates:
+  - job-replayer.yaml
+values:
+  - ../values-mvp.yaml
+  - site-values.yaml
+set:
+  replayer:
+    keysSecret: jammy-replay-keys
+    env:
+      REPLAY_TARGETS: http://10.100.7.10:31801,http://10.100.7.20:31801
+      REPLAY_LEASE_HOLDER: A
+      LEASE_TABLE: jammy-lease
+      AWS_REGION: ap-northeast-2
+tests:
+  - it: renders nothing by default
+    set:
+      replayer.enabled: false
+    asserts:
+      - hasDocuments:
+          count: 0
+  - it: runs once with the replayer image, a deadline and no retries
+    set:
+      replayer.enabled: true
+    asserts:
+      - isKind:
+          of: Job
+      - equal:
+          path: metadata.name
+          value: RELEASE-NAME-replayer
+      - equal:
+          path: spec.backoffLimit
+          value: 0
+      - equal:
+          path: spec.activeDeadlineSeconds
+          value: 86400
+      - equal:
+          path: spec.template.spec.restartPolicy
+          value: Never
+      - equal:
+          path: spec.template.spec.containers[0].image
+          value: ghcr.io/cloud4-final/jammy-application/replayer-go:0.1.0-1234567
+      - equal:
+          path: spec.template.spec.automountServiceAccountToken
+          value: false
+  - it: mounts the replay HMAC key and points the replayer at it
+    set:
+      replayer.enabled: true
+    asserts:
+      - contains:
+          path: spec.template.spec.volumes
+          content:
+            name: replay-keys
+            secret:
+              secretName: jammy-replay-keys
+              items:
+                - {key: REPLAY_HMAC_KEYS, path: keys.json}
+      - contains:
+          path: spec.template.spec.containers[0].volumeMounts
+          content: {name: replay-keys, mountPath: /var/run/jammy/replay, readOnly: true}
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: REPLAY_KEYS_FILE, value: /var/run/jammy/replay/keys.json}
+  - it: passes the targets, lease, NATS and optional AWS credentials
+    set:
+      replayer.enabled: true
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: REPLAY_TARGETS, value: "http://10.100.7.10:31801,http://10.100.7.20:31801"}
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: REPLAY_LEASE_HOLDER, value: A}
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: REPLAY_STREAM, value: raw-b}
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: NATS_URL, value: "nats://nats:4222"}
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: AWS_ACCESS_KEY_ID
+            valueFrom:
+              secretKeyRef: {name: jammy-platform-test, key: AWS_ACCESS_KEY_ID, optional: true}
+  - it: reads the NATS URL from the secret when configured
+    set:
+      replayer.enabled: true
+      global.nats.urlSecretKey: NATS_URL
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: NATS_URL
+            valueFrom:
+              secretKeyRef: {name: jammy-platform-test, key: NATS_URL}
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          content: {name: NATS_URL, value: "nats://nats:4222"}
+  - it: requires the key secret
+    set:
+      replayer.enabled: true
+      replayer.keysSecret: ""
+    asserts:
+      - failedTemplate:
+          errorMessage: replayer.keysSecret is required
+  - it: requires the targets
+    set:
+      replayer.enabled: true
+      replayer.env.REPLAY_TARGETS: ""
+    asserts:
+      - failedTemplate:
+          errorMessage: replayer.env.REPLAY_TARGETS is required
