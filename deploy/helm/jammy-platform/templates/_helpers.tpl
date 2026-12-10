@@ -131,7 +131,8 @@ credential_process = {{ .helperPath }} credential-process --certificate {{ .cert
 {{- $dualWrite := and (eq $svc "archiver") $secondary.enabled -}}
 {{- $s3Secret := $global.s3.existingSecret -}}
 {{- $s3Ca := and $s3 $global.s3.caConfigMap (not $archiveAws) -}}
-{{- $hmac := $capabilities.hmac -}}
+{{- /* The dispatcher verifies the command router's signature on SQS messages with the instruction-api keys. */ -}}
+{{- $hmac := or $capabilities.hmac (and (eq $svc "dispatcher") (not (empty $app.env.SQS_QUEUE_URL))) -}}
 {{- $dashboard := $capabilities.dashboard -}}
 {{- $controlEvents := $global.controlEvents.enabled -}}
 {{- $dispatcherEvents := and $controlEvents (eq $svc "dispatcher") -}}
@@ -562,7 +563,7 @@ spec:
         {{- if $hmac }}
         - name: hmac
           secret:
-            secretName: {{ required "global.existingSecret is required for instruction-api" $global.existingSecret | quote }}
+            secretName: {{ required (printf "global.existingSecret is required for %s" $svc) $global.existingSecret | quote }}
             items:
               - {key: HMAC_KEYS, path: keys.json}
         {{- end }}

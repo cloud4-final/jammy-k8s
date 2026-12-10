@@ -1,0 +1,51 @@
+suite: dispatcher SQS HMAC keys
+templates:
+  - deployment-app.yaml
+values:
+  - ../../site-values/site-a.yaml
+set:
+  global.image.tag: 0.1.0-1234567
+  global.s3.endpoint: https://s3.test.invalid
+  dispatcher.env.PLANT_GATEWAY_URL: http://gateway.test.invalid:8080
+tests:
+  - it: mounts the instruction-api HMAC keys when SQS is configured
+    documentSelector:
+      path: metadata.labels["app.kubernetes.io/component"]
+      value: dispatcher
+    set:
+      dispatcher.env.SQS_QUEUE_URL: https://sqs.ap-northeast-2.amazonaws.com/000000000000/example.fifo
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: HMAC_KEYS_FILE, value: /var/run/jammy/hmac/keys.json}
+      - contains:
+          path: spec.template.spec.containers[0].volumeMounts
+          content: {name: hmac, mountPath: /var/run/jammy/hmac, readOnly: true}
+      - contains:
+          path: spec.template.spec.volumes
+          content:
+            name: hmac
+            secret:
+              secretName: jammy-platform-secrets
+              items:
+                - {key: HMAC_KEYS, path: keys.json}
+  - it: leaves the dispatcher unchanged without SQS
+    documentSelector:
+      path: metadata.labels["app.kubernetes.io/component"]
+      value: dispatcher
+    asserts:
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          any: true
+          content: {name: HMAC_KEYS_FILE}
+      - notContains:
+          path: spec.template.spec.volumes
+          any: true
+          content: {name: hmac}
+  - it: requires the platform Secret when SQS is configured
+    set:
+      dispatcher.env.SQS_QUEUE_URL: https://sqs.ap-northeast-2.amazonaws.com/000000000000/example.fifo
+      global.existingSecret: ""
+    asserts:
+      - failedTemplate:
+          errorPattern: global.existingSecret is required
