@@ -195,6 +195,69 @@ tests:
           path: kind
           value: DaemonSet
 
+  - it: adds no OTLP relay unless alloyOtlp is enabled
+    template: alloy-logs.yaml
+    set:
+      alloyLogs.enabled: true
+    asserts:
+      - notMatchRegex:
+          path: data["config.alloy"]
+          pattern: otelcol
+        documentSelector:
+          path: kind
+          value: ConfigMap
+      - notExists:
+          path: spec.template.spec.containers[0].ports
+        documentSelector:
+          path: kind
+          value: DaemonSet
+
+  - it: relays OTLP traces only to Tempo through the alloy-otlp Service
+    template: alloy-logs.yaml
+    set:
+      alloyLogs.enabled: true
+      alloyOtlp.enabled: true
+      alloyOtlp.tempoEndpoint: tempo.test.invalid:4317
+    asserts:
+      - hasDocuments:
+          count: 3
+      - matchRegex:
+          path: data["config.alloy"]
+          pattern: 'output \{\s+traces = \[otelcol\.processor\.batch\.apps\.input\]\s+\}'
+        documentSelector:
+          path: kind
+          value: ConfigMap
+      - notMatchRegex:
+          path: data["config.alloy"]
+          pattern: '(logs|metrics) = \['
+        documentSelector:
+          path: kind
+          value: ConfigMap
+      - matchRegex:
+          path: data["config.alloy"]
+          pattern: 'endpoint = "tempo\.test\.invalid:4317"'
+        documentSelector:
+          path: kind
+          value: ConfigMap
+      - contains:
+          path: spec.template.spec.containers[0].ports
+          content: {name: otlp-grpc, containerPort: 4317, protocol: TCP}
+        documentSelector:
+          path: kind
+          value: DaemonSet
+      - equal:
+          path: spec.ports[0].port
+          value: 4317
+        documentSelector:
+          path: metadata.name
+          value: alloy-otlp
+      - equal:
+          path: spec.selector
+          value: {app.kubernetes.io/name: alloy-logs}
+        documentSelector:
+          path: metadata.name
+          value: alloy-otlp
+
   - it: creates the monitoring admin scrape policy in jammy
     template: networkpolicy.yaml
     asserts:

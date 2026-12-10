@@ -18,6 +18,11 @@ Live releases on 2026-12-10: Site A `monitoring` revision 10, Site B revision 8.
   `monitoring` and `kube-system` and the journal
   (`alloyLogs.journald.enabled: true`), and pushes to VictoriaLogs on
   `jammy-obs` (`alloyLogs.endpoint`).
+- Traces (off by default): `alloyOtlp.enabled: true` adds an OTLP gRPC receiver
+  on port 4317 to the same DaemonSet and a ClusterIP Service `alloy-otlp`.
+  Alloy forwards traces only (no logs or metrics) to Tempo on `jammy-obs`
+  (`alloyOtlp.tempoEndpoint`, `host:4317`, plaintext over Tailscale). Apps opt
+  in separately (jammy-platform env `OTEL_EXPORTER_OTLP_ENDPOINT`).
 - `federate.nodePort: 0` omits the optional `vm-federate` NodePort Service.
 
 The vm Deployment is pinned to `nodes.main` and uses a 10Gi `local-path` claim

@@ -59,6 +59,12 @@ alloyLogs:
   journald:
     enabled: true
 
+# OTLP gRPC trace relay in the alloy-logs DaemonSet (needs alloyLogs.enabled).
+# Apps send to alloy-otlp.<namespace>.svc:4317; alloy forwards traces only to Tempo.
+alloyOtlp:
+  enabled: false
+  tempoEndpoint: jammy-obs.example.invalid:4317
+
 federate:
   nodePort: 0
 
