@@ -16,6 +16,17 @@ global:
     replicas: 1
   nats:
     urlSecretKey: NATS_URL
+  # DR archive target for the archiver only (see the archiver block below).
+  # store aws: the chart renders S3_ENDPOINT empty (regional AWS endpoint),
+  # S3_REGION from archive.region, S3_FORCE_PATH_STYLE false and no AWS_CA_BUNDLE.
+  # global.s3 bucket and prefix are shared by every S3 client in this release
+  # (archiver, portal-publisher). Both are disabled on Site B today.
+  archive:
+    store: aws
+    region: ap-northeast-2
+  s3:
+    bucket: jammy-hybrid-files-2026
+    prefix: jammy-b/
 
 instruction-api:
   replicas: 1
@@ -56,8 +67,36 @@ ingest:
   enabled: false
 processor:
   enabled: false
+# DR archiver: disabled. When enabled it writes Parquet to AWS S3
+# s3://jammy-hybrid-files-2026/jammy-b/ with IAM Roles Anywhere (role jammy-site-b).
+# No static S3 keys (no S3_PRIMARY_*) and no secondary copy.
+# To turn it on:
+#   1. 홍석현 grants role jammy-site-b s3:PutObject (and ListBucket if needed) on
+#      jammy-hybrid-files-2026/jammy-b/*, and gives the trust anchor, profile and role ARNs.
+#   2. In private values (not git), set archiver.aws.rolesAnywhere.enabled true
+#      and its trustAnchorArn, profileArn, roleArn. The schema rejects enabled
+#      without the three ARNs.
+#      Secret jammy-site-b-cert (tls.crt, tls.key) already exists in namespace jammy.
+#   3. Decide the Site B DR ingest/JetStream design, then fill archiver.instances
+#      (and the matching ingest.instances) below. TODO, not decided yet.
+#   4. Set archiver.enabled true, diff helm template against the live manifest, then upgrade.
 archiver:
   enabled: false
+  # TODO(DR ingest design): list one entry per DR raw stream. Each stream must
+  # also be an ingest.instances stream. Placement (nodeSelector) is part of the
+  # same decision. Example shape only, names not decided:
+  #   - name: <instance>
+  #     stream: <DR raw stream>
+  instances: []
+  secondary:
+    enabled: false  # ARCHIVE_SECONDARY_ENABLED stays false.
+  aws:
+    rolesAnywhere:
+      enabled: false  # Step 2 sets true with the ARNs.
+      region: ap-northeast-2
+      profile: site-b
+      certSecretName: jammy-site-b-cert
+      # trustAnchorArn, profileArn, roleArn (role/jammy-site-b): private values.
 portal-publisher:
   enabled: false
   priorityClassName: jammy-data

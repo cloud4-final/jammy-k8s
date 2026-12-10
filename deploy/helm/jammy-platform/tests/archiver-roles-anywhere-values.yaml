@@ -1,0 +1,16 @@
+# Site B DR archiver with Roles Anywhere. Test-only stream name and ARNs.
+ingest:
+  instances:
+    - name: dr
+      stream: raw-test
+archiver:
+  enabled: true
+  instances:
+    - name: dr
+      stream: raw-test
+  aws:
+    rolesAnywhere:
+      enabled: true
+      trustAnchorArn: arn:aws:rolesanywhere:ap-northeast-2:000000000000:trust-anchor/example-anchor
+      profileArn: arn:aws:rolesanywhere:ap-northeast-2:000000000000:profile/example-profile
+      roleArn: arn:aws:iam::000000000000:role/jammy-site-b

@@ -1,11 +1,15 @@
-{{- $roles := default dict (get (default dict .Values.dispatcher.aws) "rolesAnywhere") -}}
-{{- if and .Values.dispatcher.enabled $roles.enabled }}
+{{- range $svc := list "dispatcher" "archiver" }}
+{{- $app := index $.Values $svc }}
+{{- $roles := default dict (get (default dict $app.aws) "rolesAnywhere") }}
+{{- if and $app.enabled $roles.enabled }}
+---
 apiVersion: v1
 kind: ConfigMap
 metadata:
-  name: {{ include "jammy.name" (dict "root" . "component" "dispatcher-aws") }}
-  namespace: {{ include "jammy.namespace" . }}
+  name: {{ include "jammy.name" (dict "root" $ "component" (printf "%s-aws" $svc)) }}
+  namespace: {{ include "jammy.namespace" $ }}
 data:
   config: |
     {{- include "jammy.dispatcherAwsConfig" $roles | nindent 4 }}
+{{- end }}
 {{- end }}
