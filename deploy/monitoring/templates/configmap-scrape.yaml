@@ -149,3 +149,14 @@ data:
               target: jammy-load
           {{- end }}
       {{- end }}
+      {{- if .Values.airflowExporter.targets }}
+      - job_name: airflow
+        scrape_interval: 15s
+        static_configs:
+          {{- range .Values.airflowExporter.targets }}
+          - targets: [{{ .address | quote }}]
+            labels:
+              site: {{ $.Values.site | quote }}
+              target: {{ .name | quote }}
+          {{- end }}
+      {{- end }}

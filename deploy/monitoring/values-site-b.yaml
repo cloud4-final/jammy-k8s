@@ -25,3 +25,7 @@ postgresExporter:
 
 alloyLogs:
   enabled: false
+
+airflowExporter:
+  targets:
+    - {name: airflow-b1, address: airflow-b1-statsd.airflow-test.svc.cluster.local:9102}
