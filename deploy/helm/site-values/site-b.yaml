@@ -63,8 +63,39 @@ dispatcher:
     LEASE_TABLE: jammy-lease
     PLANT_GATEWAY_URL: ""
 
+# Standby intake (B continuous intake design v3.2). Normally receives 0 events.
+# Senders fall back here only when no A ingest accepts. Data stays in raw-b on js-b1
+# (no processor or archiver on B). The load VM reaches it as 10.100.7.30:31801;
+# jammy-b2 forwards that port to app-b2:31801.
+# Sized for 2x one A ingest (all plant data from A1 and A2).
 ingest:
-  enabled: false
+  enabled: true
+  replicas: 1
+  goMemLimit: 2700MiB
+  jetstream:
+    replicas: 1
+    maxAge: "0s"       # no expiry: raw-b is kept until replayed and reconciled
+    maxBytes: 10GiB
+    retention: limits
+    discard: new       # keep stored data when full; new batches are refused
+    quarantine:
+      replicas: 1
+      maxBytes: 1GiB
+  resources:
+    requests: {cpu: 500m, memory: 512Mi}
+    limits: {cpu: "3", memory: 3Gi}
+  nodeSelector:
+    kubernetes.io/hostname: app-b2
+  env:
+    INSTANCE_ID: ingest-b
+    INGEST_INFLIGHT_BYTES: 1536MiB
+    INGEST_MAX_INFLIGHT: "128"
+  instances:
+    - name: b
+      stream: raw-b
+      service:
+        type: NodePort
+        nodePort: 31801
 processor:
   enabled: false
 # DR archiver: disabled. When enabled it writes Parquet to AWS S3
