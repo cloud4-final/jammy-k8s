@@ -1,0 +1,103 @@
+suite: site-b standby ingest
+release:
+  name: jammy-platform
+values:
+  - ../../site-values/site-b.yaml
+set:
+  global.image.tag: 0.1.0-1234567
+  dispatcher.env.PLANT_GATEWAY_URL: http://gateway.test.invalid:8080
+tests:
+  - it: site-b renders one ingest-b on app-b2 writing raw-b with the standby stream limits
+    templates:
+      - deployment-ingest.yaml
+    asserts:
+      - hasDocuments:
+          count: 1
+      - equal:
+          path: metadata.name
+          value: jammy-platform-ingest-b
+      - equal:
+          path: spec.replicas
+          value: 1
+      - equal:
+          path: spec.template.spec.nodeSelector
+          value:
+            kubernetes.io/hostname: app-b2
+      - equal:
+          path: spec.template.spec.containers[0].resources
+          value:
+            requests: {cpu: 500m, memory: 512Mi}
+            limits: {cpu: "3", memory: 3Gi}
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: INSTANCE_ID, value: ingest-b}
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: INGEST_STREAM, value: raw-b}
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: JS_REPLICAS, value: "1"}
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: JS_MAX_AGE, value: "0s"}
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: JS_MAX_BYTES, value: 10GiB}
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: JS_RETENTION, value: limits}
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: JS_DISCARD, value: new}
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: QUARANTINE_REPLICAS, value: "1"}
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: QUARANTINE_MAX_BYTES, value: 1GiB}
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: GOMEMLIMIT, value: 2700MiB}
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: INGEST_INFLIGHT_BYTES, value: 1536MiB}
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: INGEST_MAX_INFLIGHT, value: "128"}
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: NATS_URL
+            valueFrom:
+              secretKeyRef: {name: jammy-platform-secrets, key: NATS_URL}
+
+  - it: site-b exposes ingest-b on NodePort 31801
+    templates:
+      - service.yaml
+    documentSelector:
+      path: metadata.name
+      value: jammy-platform-ingest-b
+    asserts:
+      - equal:
+          path: spec.type
+          value: NodePort
+      - equal:
+          path: spec.ports[0].nodePort
+          value: 31801
+
+  - it: site-b keeps the processor off
+    templates:
+      - deployment-app.yaml
+    asserts:
+      - hasDocuments:
+          count: 3
+      - notEqual:
+          path: metadata.name
+          value: jammy-platform-processor
+
+  - it: site-b keeps the archiver off
+    templates:
+      - deployment-archiver.yaml
+    asserts:
+      - hasDocuments:
+          count: 0
