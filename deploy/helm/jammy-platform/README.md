@@ -69,6 +69,10 @@ With Interest, JetStream can acknowledge a publish even when no durable matches 
 
 By default (`archiver.instances: []`), the chart runs a single `archiver` Deployment subscribed to all `ingest.instances` streams. In `jetstream` mode, set `archiver.instances` (each entry with `name`, `stream`, and optional `nodeSelector` merged over `archiver.nodeSelector`) to run one `archiver-<name>` Deployment (`strategy: Recreate`), Service, and PDB per stream. Every `ingest.instances` stream must be covered exactly once.
 
+## Archiver on AWS S3 with Roles Anywhere
+
+`archiver.aws.rolesAnywhere` takes the same keys as `dispatcher.aws.rolesAnywhere`. When enabled, the chart renders a `<release>-archiver-aws` ConfigMap with the `credential_process` profile, mounts it and the certificate Secret, sets `AWS_CONFIG_FILE` and `AWS_PROFILE`, and drops the static `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY` references. It requires `global.archive.store: aws` and does not support `archiver.secondary`. The archiver image bundles `aws_signing_helper`, so `image` may stay empty. `deploy/helm/site-values/site-b.yaml` has a disabled Site B DR block with the steps to turn it on.
+
 ## Enable archiver dual write
 
 Use a Go archiver image that supports `ARCHIVE_SECONDARY_ENABLED` and configure

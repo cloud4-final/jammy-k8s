@@ -143,6 +143,11 @@
         {
           "properties": {
             "secondary": {"$ref": "#/definitions/archiverSecondary"},
+            "aws": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {"rolesAnywhere": {"$ref": "#/definitions/rolesAnywhere"}}
+            },
             "instances": {
               "type": "array",
               "items": {"$ref": "#/definitions/archiverInstance"}
@@ -157,6 +162,11 @@
   },
   "definitions": {
     "dispatcherRolesAnywhere": {
+      "allOf": [{"$ref": "#/definitions/rolesAnywhere"}],
+      "if": {"required": ["enabled"], "properties": {"enabled": {"const": true}}},
+      "then": {"required": ["image"], "properties": {"image": {"minLength": 1}}}
+    },
+    "rolesAnywhere": {
       "type": "object",
       "additionalProperties": false,
       "properties": {
@@ -179,11 +189,10 @@
       "if": {"required": ["enabled"], "properties": {"enabled": {"const": true}}},
       "then": {
         "required": [
-          "image", "region", "profile", "trustAnchorArn", "profileArn", "roleArn",
+          "region", "profile", "trustAnchorArn", "profileArn", "roleArn",
           "certSecretName", "helperPath", "configMountPath", "certMountPath"
         ],
         "properties": {
-          "image": {"minLength": 1},
           "region": {"minLength": 1},
           "trustAnchorArn": {"minLength": 1},
           "profileArn": {"minLength": 1},

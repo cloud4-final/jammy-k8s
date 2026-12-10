@@ -1,0 +1,159 @@
+suite: archiver Roles Anywhere
+templates:
+  - deployment-archiver.yaml
+  - aws-config.yaml
+values:
+  - ../../site-values/site-b.yaml
+  - ./archiver-roles-anywhere-values.yaml
+set:
+  global.image.tag: 0.1.0-1234567
+tests:
+  - it: writes to AWS S3 with the Site B profile and no static keys
+    template: deployment-archiver.yaml
+    asserts:
+      - hasDocuments:
+          count: 1
+      - equal:
+          path: spec.template.spec.containers[0].image
+          value: ghcr.io/cloud4-final/jammy-application/archiver-go:0.1.0-1234567
+      - exists:
+          path: spec.template.metadata.annotations["checksum/archiver-aws-config"]
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: S3_BUCKET, value: jammy-hybrid-files-2026}
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: S3_PREFIX, value: jammy-b/}
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: S3_REGION, value: ap-northeast-2}
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: S3_FORCE_PATH_STYLE, value: "false"}
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: AWS_PROFILE, value: site-b}
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: AWS_CONFIG_FILE, value: /etc/jammy/aws/config}
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: AWS_SHARED_CREDENTIALS_FILE, value: /dev/null}
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: NATS_STREAMS, value: raw-test}
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          any: true
+          content: {name: S3_ENDPOINT}
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          any: true
+          content: {name: AWS_CA_BUNDLE}
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          any: true
+          content: {name: ARCHIVE_SECONDARY_ENABLED}
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          any: true
+          content: {name: S3_PRIMARY_ACCESS_KEY_ID}
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          any: true
+          content: {name: AWS_ACCESS_KEY_ID}
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          any: true
+          content: {name: AWS_SECRET_ACCESS_KEY}
+      - contains:
+          path: spec.template.spec.containers[0].volumeMounts
+          content: {name: archiver-aws-config, mountPath: /etc/jammy/aws, readOnly: true}
+      - contains:
+          path: spec.template.spec.containers[0].volumeMounts
+          content: {name: archiver-aws-cert, mountPath: /etc/jammy/aws-cert, readOnly: true}
+      - contains:
+          path: spec.template.spec.volumes
+          content:
+            name: archiver-aws-config
+            configMap:
+              name: RELEASE-NAME-archiver-aws
+              items:
+                - {key: config, path: config}
+      - contains:
+          path: spec.template.spec.volumes
+          content:
+            name: archiver-aws-cert
+            secret:
+              secretName: jammy-site-b-cert
+              defaultMode: 288
+              optional: false
+              items:
+                - {key: tls.crt, path: tls.crt}
+                - {key: tls.key, path: tls.key}
+  - it: renders the Site B credential process
+    template: aws-config.yaml
+    asserts:
+      - hasDocuments:
+          count: 1
+      - equal:
+          path: metadata.name
+          value: RELEASE-NAME-archiver-aws
+      - equal:
+          path: data.config
+          value: |
+            [profile site-b]
+            region = ap-northeast-2
+            credential_process = /usr/local/bin/aws_signing_helper credential-process --certificate /etc/jammy/aws-cert/tls.crt --private-key /etc/jammy/aws-cert/tls.key --trust-anchor-arn arn:aws:rolesanywhere:ap-northeast-2:000000000000:trust-anchor/example-anchor --profile-arn arn:aws:rolesanywhere:ap-northeast-2:000000000000:profile/example-profile --role-arn arn:aws:iam::000000000000:role/jammy-site-b
+  - it: keeps the static S3 key references when Roles Anywhere is disabled
+    template: deployment-archiver.yaml
+    set:
+      archiver.aws.rolesAnywhere.enabled: false
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          any: true
+          content: {name: AWS_ACCESS_KEY_ID}
+      - notExists:
+          path: spec.template.metadata.annotations["checksum/archiver-aws-config"]
+      - notContains:
+          path: spec.template.spec.volumes
+          any: true
+          content: {name: archiver-aws-cert}
+  - it: omits the ConfigMap when the archiver is disabled
+    template: aws-config.yaml
+    set:
+      archiver.enabled: false
+    asserts:
+      - hasDocuments:
+          count: 0
+  - it: requires the AWS archive store
+    template: deployment-archiver.yaml
+    set:
+      global.archive.store: garage
+    asserts:
+      - failedTemplate:
+          errorMessage: archiver.aws.rolesAnywhere requires global.archive.store aws
+  - it: rejects a secondary copy with Roles Anywhere
+    template: deployment-archiver.yaml
+    set:
+      archiver.secondary.enabled: true
+      archiver.secondary.region: ap-northeast-2
+      archiver.secondary.bucket: example
+    asserts:
+      - failedTemplate:
+          errorMessage: archiver.aws.rolesAnywhere does not support archiver.secondary
+  - it: rejects a second credential provider in the archiver
+    template: deployment-archiver.yaml
+    set:
+      archiver.env.AWS_ACCESS_KEY_ID: unexpected
+    asserts:
+      - failedTemplate:
+          errorPattern: 'archiver.env.AWS_ACCESS_KEY_ID conflicts with Roles Anywhere'
+  - it: rejects an enabled credential process without ARNs
+    template: deployment-archiver.yaml
+    set:
+      archiver.aws.rolesAnywhere.roleArn: ""
+    asserts:
+      - failedTemplate:
+          errorPattern: 'roleArn'
