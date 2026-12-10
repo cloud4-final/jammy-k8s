@@ -6,10 +6,10 @@ release, 이미지, workload는 2026-12-10에 `helm list`, `kubectl get`으로 �
 
 | Site | `jammy-platform` | `monitoring` | 이미지 tag |
 | --- | --- | --- | --- |
-| A | revision 21 (2026-12-10 03:24 KST) | revision 10 | `0.1.0-2b2f65b` |
+| A | revision 22 (2026-12-10 08:53 KST) | revision 10 | `0.1.0-2b2f65b` |
 | B | revision 5 (2026-12-10 03:23 KST) | revision 8 | `0.1.0-2b2f65b` |
 
-chart는 두 Site 모두 `0.1.1`입니다. `2b2f65b`는 `jammy-application` `main`(PR #87, archiver `raw_bytes`)이며 모든 서비스가 Go입니다. 예외는 아래 Site A `dispatcher`입니다. `global.writeFence=true`입니다. 되돌릴 수 있는 revision은 Site A 19 이상, Site B 3 이상입니다(revision 20·4는 `07b8253` 배포).
+chart는 두 Site 모두 `0.1.1`입니다. `2b2f65b`는 `jammy-application` `main`(PR #87, archiver `raw_bytes`)이며 모든 서비스가 Go입니다. 예외는 아래 Site A `dispatcher`입니다. `global.writeFence=true`입니다. revision 22는 이미지 변경 없이 재해복구 파드 배치만 바꿨습니다(PR #19). 되돌릴 수 있는 revision은 Site A 19 이상, Site B 3 이상입니다(revision 20·4는 `07b8253` 배포).
 
 이미지는 `ghcr.io/cloud4-final/jammy-application/<service>:<tag>`입니다. B에는 팀원 release `airflow-b1`(`airflow-test` namespace)도 있습니다. 이 저장소와 관계없습니다.
 
@@ -24,18 +24,18 @@ k3s `v1.37.2+k3s1`, Ubuntu 24.04. app node에는 `jammy.io/role=app` label이 �
 
 ## Workload (`jammy` namespace)
 
-Site A는 Deployment 10개, Pod 17개가 모두 Running입니다.
+Site A는 Deployment 10개, Pod 22개가 모두 Running입니다. app 노드(`app-main`, `app-a1`, `app-a2`) 한 대가 멈춰도 각 역할이 남도록 hostname 분산을 `DoNotSchedule`·`nodeTaintsPolicy: Honor`로 강제합니다.
 
 | Deployment | Replica | 비고 |
 | --- | --- | --- |
 | `ingest-a1`, `ingest-a2` | 1, 1 | `app-a1`, `app-a2`에 고정 (`jammy.io/ingest-instance`) |
 | `archiver-a1`, `archiver-a2` | 1, 1 | 위와 같은 node. stream `raw-a1`, `raw-a2` |
-| `processor` | 4 | |
-| `instruction-api` | 2 | spread |
-| `operator-dashboard` | 2 | |
-| `portal-publisher` | 2 | |
-| `portal-web` | 1 | `app-main`에 고정. admin port 9090(`/metrics`, `/livez`, `/readyz`)과 scrape annotation |
-| `dispatcher` | 2 | rev 17부터 Helm 관리(Roles Anywhere, `LEASE_MODE=dynamodb`). 실제 이미지는 기존 `dispatcher@sha256:4141308e…`이며 공통 tag 변경 시 telemetry의 `service.version` 변경으로 Pod가 롤링될 수 있습니다. 이전 테스트 spec·복원 파일은 사용 중단했습니다. |
+| `processor` | 4 | app 노드 3대에 분산(2026-12-10 rev 22: `app-main` 2, `app-a1` 1, `app-a2` 1). 2개를 받는 노드는 스케줄러가 정합니다 |
+| `instruction-api` | 3 | app 노드마다 1개 |
+| `operator-dashboard` | 2 | `app-a1`, `app-a2`에 1개씩 (`role: ingest`) |
+| `portal-publisher` | 3 | app 노드마다 1개. leader election으로 1개만 발행 |
+| `portal-web` | 3 | app 노드마다 1개(PDB 포함). admin port 9090(`/metrics`, `/livez`, `/readyz`)과 scrape annotation |
+| `dispatcher` | 3 | app 노드마다 1개(필수 anti-affinity). lease를 가진 리더 1개만 지시를 처리합니다. rev 17부터 Helm 관리(Roles Anywhere, `LEASE_MODE=dynamodb`). 실제 이미지는 기존 `dispatcher@sha256:4141308e…`이며 공통 tag 변경 시 telemetry의 `service.version` 변경으로 Pod가 롤링될 수 있습니다. 이전 테스트 spec·복원 파일은 사용 중단했습니다. |
 
 Site B는 `instruction-api` 1, `operator-dashboard` 1이 Running이고 `dispatcher`는 대기 상태(replica 0)이므로 B에는 dispatcher metric이 없습니다.
 

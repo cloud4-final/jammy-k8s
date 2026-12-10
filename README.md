@@ -91,7 +91,7 @@ export KUBECONFIG=~/.kube/jammy-site-a.yaml
 )
 ```
 
-2026-12-10 기준(Site A revision 21) Site A `dispatcher`는 Helm이 관리하는 Roles Anywhere 이미지(`dispatcher@sha256:4141308e…`, `dispatcher.aws.rolesAnywhere`, replica 2)입니다. 정다정이 revision 17-19에서 비공개 values에 설정했고, 이 값은 `helm get values`에 들어 있습니다. 배포는 현재 release의 values에서 시작하고 `global.image.tag`와 `portalWeb.image`만 바꿉니다. 테스트 dispatcher 복원 파일과 `dispatcher.replicas=0`은 쓰지 않습니다(옛 방식은 아래 이력).
+2026-12-10 기준(Site A revision 22) Site A `dispatcher`는 Helm이 관리하는 Roles Anywhere 이미지(`dispatcher@sha256:4141308e…`, `dispatcher.aws.rolesAnywhere`, replica 3)입니다. 정다정이 revision 17-19에서 비공개 values에 설정했고, 이 값은 `helm get values`에 들어 있습니다. 배포는 현재 release의 values에서 시작하고 `global.image.tag`와 `portalWeb.image`만 바꿉니다. live values에는 replica 수와 `nodeSelector`·분산 값이 모두 들어 있어서, 차트나 `site-a.yaml`의 배치 값을 바꾼 PR을 병합해도 이 명령만으로는 배치가 바뀌지 않습니다. 배치를 바꿀 때는 `~/jammy-a-values.yaml`에서 해당 키를 직접 고칩니다. `nodeSelector`는 병합되므로 기존 키를 지우고 새 값으로 통째로 바꿉니다(2026-12-10 revision 22). 테스트 dispatcher 복원 파일과 `dispatcher.replicas=0`은 쓰지 않습니다(옛 방식은 아래 이력).
 
 ```sh
 export KUBECONFIG=~/.kube/jammy-site-a.yaml
