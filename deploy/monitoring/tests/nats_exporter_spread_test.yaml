@@ -1,0 +1,37 @@
+suite: nats-exporter rollout spread
+templates:
+  - nats-exporter.yaml
+tests:
+  - it: spreads Site A replacement replicas independently of the previous ReplicaSet
+    values:
+      - ../values-site-a.yaml
+    asserts:
+      - equal:
+          path: spec.replicas
+          value: 2
+      - equal:
+          path: spec.template.spec.topologySpreadConstraints[0]
+          value:
+            maxSkew: 1
+            topologyKey: kubernetes.io/hostname
+            whenUnsatisfiable: DoNotSchedule
+            minDomains: 2
+            nodeTaintsPolicy: Honor
+            matchLabelKeys: [pod-template-hash]
+            labelSelector:
+              matchLabels:
+                app.kubernetes.io/name: nats-exporter
+
+  - it: preserves the existing Site B scheduler constraint
+    values:
+      - ../values-site-b.yaml
+    asserts:
+      - equal:
+          path: spec.template.spec.topologySpreadConstraints[0]
+          value:
+            maxSkew: 1
+            topologyKey: kubernetes.io/hostname
+            whenUnsatisfiable: DoNotSchedule
+            labelSelector:
+              matchLabels:
+                app.kubernetes.io/name: nats-exporter
