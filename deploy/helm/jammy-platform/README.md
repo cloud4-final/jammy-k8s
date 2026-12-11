@@ -72,7 +72,12 @@ By default (`archiver.instances: []`), the chart runs a single `archiver` Deploy
 
 ## Archiver on AWS S3 with Roles Anywhere
 
-`archiver.aws.rolesAnywhere` takes the same keys as `dispatcher.aws.rolesAnywhere`. When enabled, the chart renders a `<release>-archiver-aws` ConfigMap with the `credential_process` profile, mounts it and the certificate Secret, sets `AWS_CONFIG_FILE` and `AWS_PROFILE`, and drops the static `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY` references. It requires `global.archive.store: aws` and does not support `archiver.secondary`. The archiver image bundles `aws_signing_helper`, so `image` may stay empty. `deploy/helm/site-values/site-b.yaml` has a disabled Site B DR block with the steps to turn it on.
+`archiver.aws.rolesAnywhere` takes the same keys as `dispatcher.aws.rolesAnywhere`. When enabled, the chart mounts the credential process configuration and certificate Secret, sets `AWS_CONFIG_FILE` and `AWS_PROFILE`, and uses the SDK credential chain for the AWS client. Use an archiver image that bundles `aws_signing_helper`.
+
+- **AWS as the primary store:** set `global.archive.store: aws`. `deploy/helm/site-values/site-b.yaml` contains the disabled Site B DR example.
+- **Garage primary with an AWS copy:** enable `archiver.secondary`, set its region, bucket, and IAM-approved prefix, and use the Go archiver. Set the primary Garage endpoint and Secret in `global.s3`. The chart supplies the Garage keys only to the primary client through `S3_PRIMARY_*` and keeps the existing Garage CA. Leave the secondary endpoint and static credential Secret empty. Set `archiver.aws.rolesAnywhere.certSecretName` to the dedicated archiver certificate Secret.
+
+The current secondary uploader copies new Parquet objects. Manifests, seal files, and backfill require an additional copy procedure for settlement recovery. Test secondary backlog permissions and alert on backlog age and capacity before enabling dual write. A full or unwritable backlog can stop primary flushes.
 
 ## Enable archiver dual write
 

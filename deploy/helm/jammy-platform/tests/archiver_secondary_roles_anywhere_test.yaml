@@ -1,0 +1,91 @@
+suite: Garage primary with Roles Anywhere for the AWS secondary copy
+templates:
+  - deployment-archiver.yaml
+  - aws-config.yaml
+values:
+  - ../../site-values/site-a.yaml
+set:
+  global.image.tag: 0.1.0-1234567
+  global.s3.endpoint: https://garage.example.invalid
+  archiver.secondary.enabled: true
+  archiver.secondary.bucket: archive-test
+  archiver.secondary.region: ap-northeast-2
+  archiver.secondary.prefix: jammy-meter/jammy-a/
+  archiver.aws.rolesAnywhere.enabled: true
+  archiver.aws.rolesAnywhere.region: ap-northeast-2
+  archiver.aws.rolesAnywhere.certSecretName: jammy-archiver-a-cert
+  archiver.aws.rolesAnywhere.trustAnchorArn: arn:aws:rolesanywhere:ap-northeast-2:000000000000:trust-anchor/example-anchor
+  archiver.aws.rolesAnywhere.profileArn: arn:aws:rolesanywhere:ap-northeast-2:000000000000:profile/example-profile
+  archiver.aws.rolesAnywhere.roleArn: arn:aws:iam::000000000000:role/jammy-archiver-a
+tests:
+  - it: retains both Garage clients and isolates the AWS credential provider
+    template: deployment-archiver.yaml
+    asserts:
+      - hasDocuments:
+          count: 2
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: S3_ENDPOINT, value: "https://garage.example.invalid"}
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: AWS_CA_BUNDLE, value: /var/run/jammy/s3-ca/ca.crt}
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: S3_PRIMARY_ACCESS_KEY_ID
+            valueFrom: {secretKeyRef: {name: jammy-meter-s3, key: AWS_ACCESS_KEY_ID}}
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: S3_PRIMARY_SECRET_ACCESS_KEY
+            valueFrom: {secretKeyRef: {name: jammy-meter-s3, key: AWS_SECRET_ACCESS_KEY}}
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: S3_SECONDARY_PREFIX, value: jammy-meter/jammy-a/}
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: AWS_CONFIG_FILE, value: /etc/jammy/aws/config}
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          any: true
+          content: {name: AWS_ACCESS_KEY_ID}
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          any: true
+          content: {name: AWS_SECRET_ACCESS_KEY}
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          any: true
+          content: {name: AWS_SESSION_TOKEN}
+      - equal:
+          path: spec.template.spec.volumes[?(@.name == "archiver-aws-cert")].secret.secretName
+          value: jammy-archiver-a-cert
+  - it: uses the archiver-specific role in the credential process
+    template: aws-config.yaml
+    asserts:
+      - hasDocuments:
+          count: 1
+      - matchRegex:
+          path: data.config
+          pattern: 'credential_process = .* --role-arn arn:aws:iam::000000000000:role/jammy-archiver-a'
+  - it: requires the explicit Garage endpoint
+    template: deployment-archiver.yaml
+    set:
+      global.s3.endpoint: ""
+    asserts:
+      - failedTemplate:
+          errorMessage: archiver Roles Anywhere with dual write requires the primary Garage endpoint and S3 Secret
+  - it: rejects a static secondary credential provider
+    template: deployment-archiver.yaml
+    set:
+      archiver.secondary.existingSecret: old-aws-secret
+    asserts:
+      - failedTemplate:
+          errorMessage: archiver.secondary.existingSecret conflicts with Roles Anywhere
+  - it: refuses to mount the dispatcher certificate in the archiver
+    template: deployment-archiver.yaml
+    set:
+      archiver.aws.rolesAnywhere.certSecretName: jammy-site-a-cert
+    asserts:
+      - failedTemplate:
+          errorMessage: archiver Roles Anywhere with dual write requires a certificate Secret separate from dispatcher
