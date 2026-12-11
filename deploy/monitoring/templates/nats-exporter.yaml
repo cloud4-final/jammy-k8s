@@ -38,6 +38,12 @@ spec:
         - maxSkew: 1
           topologyKey: kubernetes.io/hostname
           whenUnsatisfiable: DoNotSchedule
+          {{- if .Values.natsExporter.spreadPerRevision }}
+          minDomains: 2
+          nodeTaintsPolicy: Honor
+          matchLabelKeys:
+            - pod-template-hash
+          {{- end }}
           labelSelector:
             matchLabels:
               app.kubernetes.io/name: nats-exporter

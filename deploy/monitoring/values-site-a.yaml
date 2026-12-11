@@ -4,6 +4,7 @@ alloyLogs:
   endpoint: http://jammy-main.example.invalid:9428/insert/loki/api/v1/push
 
 natsExporter:
+  spreadPerRevision: true
   targets:
     - {name: js-main, port: 7777, url: http://js-main.example.invalid:8222}
     - {name: js-a1, port: 7778, url: http://js-a1.example.invalid:8222}
