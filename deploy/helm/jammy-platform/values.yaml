@@ -181,9 +181,9 @@ archiver:
     cacheBytes: 256MiB
     concurrency: 2
     existingSecret: "" # Optional AWS credentials for the secondary SDK client.
-  # IAM Roles Anywhere for the primary S3 client, as in dispatcher.aws.rolesAnywhere.
-  # Requires global.archive.store aws and no archiver.secondary. The archiver image
-  # bundles aws_signing_helper, so image may stay empty.
+  # IAM Roles Anywhere for the AWS client. Use it with aws as the primary store
+  # or with Garage as primary and secondary.enabled as the AWS destination.
+  # The archiver image must bundle aws_signing_helper.
   aws:
     rolesAnywhere:
       enabled: false

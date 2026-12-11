@@ -355,11 +355,28 @@ credential_process = {{ .helperPath }} credential-process --certificate {{ .cert
   {{- if and (eq $svc "dispatcher") (not (or $lease $app.env.SQS_QUEUE_URL)) }}
     {{- fail "dispatcher.aws.rolesAnywhere requires DynamoDB lease or SQS" }}
   {{- end }}
-  {{- if and (eq $svc "archiver") (not $archiveAws) }}
-    {{- fail "archiver.aws.rolesAnywhere requires global.archive.store aws" }}
+  {{- if and (eq $svc "archiver") (not (or $archiveAws $dualWrite)) }}
+    {{- fail "archiver.aws.rolesAnywhere requires global.archive.store aws or archiver.secondary.enabled" }}
   {{- end }}
   {{- if $dualWrite }}
-    {{- fail "archiver.aws.rolesAnywhere does not support archiver.secondary" }}
+    {{- if $archiveAws }}
+      {{- fail "archiver Roles Anywhere with dual write requires Garage as the primary store" }}
+    {{- end }}
+    {{- if ne $app.impl "go" }}
+      {{- fail "archiver Roles Anywhere with dual write requires archiver.impl go" }}
+    {{- end }}
+    {{- if not (and $global.s3.endpoint $s3Secret) }}
+      {{- fail "archiver Roles Anywhere with dual write requires the primary Garage endpoint and S3 Secret" }}
+    {{- end }}
+    {{- if $secondary.existingSecret }}
+      {{- fail "archiver.secondary.existingSecret conflicts with Roles Anywhere" }}
+    {{- end }}
+    {{- if $secondary.endpoint }}
+      {{- fail "archiver Roles Anywhere with dual write uses the regional AWS endpoint" }}
+    {{- end }}
+    {{- if eq $roles.certSecretName $root.Values.dispatcher.aws.rolesAnywhere.certSecretName }}
+      {{- fail "archiver Roles Anywhere with dual write requires a certificate Secret separate from dispatcher" }}
+    {{- end }}
   {{- end }}
   {{- if or (hasPrefix (printf "%s/" $roles.configMountPath) (printf "%s/" $roles.certMountPath)) (hasPrefix (printf "%s/" $roles.certMountPath) (printf "%s/" $roles.configMountPath)) }}
     {{- fail (printf "%s AWS config and certificate mount paths must not overlap" $svc) }}
