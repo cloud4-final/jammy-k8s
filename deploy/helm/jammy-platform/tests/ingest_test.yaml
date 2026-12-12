@@ -24,6 +24,40 @@ tests:
           path: spec.template.spec.containers[0].env
           content: {name: INGEST_STREAM, value: raw-a2}
         documentIndex: 1
+  - it: does not mount a replay key by default
+    asserts:
+      - notContains:
+          path: spec.template.spec.volumes
+          content: {name: replay-keys}
+          any: true
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          content: {name: INGEST_REPLAY_KEYS_FILE}
+          any: true
+  - it: connects the replay key to both split ingest instances
+    set:
+      ingest.replayKeysSecret: replay-keys-test
+      ingest.image: ghcr.io/cloud4-final/jammy-application/ingest-go@sha256:0000000000000000000000000000000000000000000000000000000000000001
+    asserts:
+      - hasDocuments:
+          count: 2
+      - contains:
+          path: spec.template.spec.volumes
+          content:
+            name: replay-keys
+            secret:
+              secretName: replay-keys-test
+              items:
+                - {key: REPLAY_HMAC_KEYS, path: keys.json}
+      - contains:
+          path: spec.template.spec.containers[0].volumeMounts
+          content: {name: replay-keys, mountPath: /var/run/jammy/replay, readOnly: true}
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: INGEST_REPLAY_KEYS_FILE, value: /var/run/jammy/replay/keys.json}
+      - equal:
+          path: spec.template.spec.containers[0].image
+          value: ghcr.io/cloud4-final/jammy-application/ingest-go@sha256:0000000000000000000000000000000000000000000000000000000000000001
   - it: security_context_hardened
     asserts:
       - equal:

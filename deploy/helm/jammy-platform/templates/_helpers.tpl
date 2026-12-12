@@ -147,6 +147,11 @@ credential_process = {{ .helperPath }} credential-process --certificate {{ .cert
 {{- end }}
 {{- $awsRolesAnywhere := default false $roles.enabled -}}
 {{- $imageOverride := "" -}}
+{{- $ingestReplayKeysSecret := "" -}}
+{{- if eq $svc "ingest" -}}
+  {{- $imageOverride = default "" $app.image -}}
+  {{- $ingestReplayKeysSecret = default "" $app.replayKeysSecret -}}
+{{- end -}}
 {{- $apiHA := and (eq $svc "instruction-api") (gt (int $app.replicas) 1) -}}
 {{- $image := $svc -}}
 {{- if $pipeline }}
@@ -315,6 +320,9 @@ credential_process = {{ .helperPath }} credential-process --certificate {{ .cert
 {{- end }}
 {{- if $hmac }}
   {{- $_ := set $env "HMAC_KEYS_FILE" "/var/run/jammy/hmac/keys.json" }}
+{{- end }}
+{{- if $ingestReplayKeysSecret }}
+  {{- $_ := set $env "INGEST_REPLAY_KEYS_FILE" "/var/run/jammy/replay/keys.json" }}
 {{- end }}
 {{- if $dashboard }}
   {{- if not (index $root.Values "instruction-api").enabled }}
@@ -550,6 +558,9 @@ spec:
             {{- if $hmac }}
             - {name: hmac, mountPath: /var/run/jammy/hmac, readOnly: true}
             {{- end }}
+            {{- if $ingestReplayKeysSecret }}
+            - {name: replay-keys, mountPath: /var/run/jammy/replay, readOnly: true}
+            {{- end }}
             {{- if $dashboard }}
             - {name: dashboard, mountPath: /var/run/jammy/dashboard, readOnly: true}
             {{- end }}
@@ -576,6 +587,13 @@ spec:
             secretName: {{ required (printf "global.existingSecret is required for %s" $svc) $global.existingSecret | quote }}
             items:
               - {key: HMAC_KEYS, path: keys.json}
+        {{- end }}
+        {{- if $ingestReplayKeysSecret }}
+        - name: replay-keys
+          secret:
+            secretName: {{ $ingestReplayKeysSecret | quote }}
+            items:
+              - {key: REPLAY_HMAC_KEYS, path: keys.json}
         {{- end }}
         {{- if $dashboard }}
         - name: dashboard

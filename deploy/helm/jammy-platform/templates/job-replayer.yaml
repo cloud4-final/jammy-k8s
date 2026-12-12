@@ -24,7 +24,7 @@ spec:
       restartPolicy: Never
       containers:
         - name: replayer
-          image: {{ include "jammy.image" (dict "root" $ "image" "replayer-go") | quote }}
+          image: {{ include "jammy.image" (dict "root" $ "image" "replayer-go" "override" .image) | quote }}
           securityContext:
             {{- include "jammy.security" $ | nindent 12 }}
           resources:

@@ -117,6 +117,8 @@ dispatcher:
 ingest:
   enabled: true
   impl: go
+  image: "" # Optional ingest-only version or digest override.
+  replayKeysSecret: "" # Optional Secret with REPLAY_HMAC_KEYS for replay verification.
   replicas: 1
   spread: false
   goMemLimit: 1800MiB
@@ -246,6 +248,7 @@ migrate:
 # check come from global.existingSecret, as for the dispatcher.
 replayer:
   enabled: false
+  image: "" # Optional Job-only version or digest override.
   keysSecret: ""
   activeDeadlineSeconds: 86400
   resources:
