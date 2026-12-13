@@ -170,3 +170,9 @@ args=(site-b "$cfg" "$api" "$sha" "$scratch/evidence")
 Flux는 렌더된 27개 객체의 최상위 labels에 `helm.toolkit.fluxcd.io/name`, `helm.toolkit.fluxcd.io/namespace`를 추가했다. YAML을 파싱해 비교한 결과 이 labels를 제외하면 manifest가 일치했다. managedFields에는 `helm-controller`의 metadata `Update`가 추가됐고 Pod template 소유권 변화는 관측되지 않았다. 기존 배포와 동일하게 되돌리려면 정상 인수 후 rollback이 필요했다.
 
 참조 [HelmRelease](https://fluxcd.io/flux/components/helm/helmreleases/) · [Flux Uninstall](https://fluxcd.io/flux/installation/uninstall/) · [SOPS 구성](https://fluxcd.io/flux/guides/mozilla-sops/)
+
+## 모니터링 PR 병합 판정
+
+`monitoring-automerge`는 `deploy/monitoring/**` PR 또는 수동 실행에서 lane 상태, PR 상태, 변경 경로, head SHA의 필수 체크, 두 사이트의 Helm 렌더 결과를 검사한다. RBAC와 NetworkPolicy에 변경이 없고 lane이 `auto`이며 모든 gate를 통과하면 실행 요약에 `would-merge`를 표시한다. 진행 중인 필수 체크는 `pending`으로 표시하므로 CI 완료 후 PR 번호를 입력해 수동으로 다시 판정할 수 있다.
+
+이 workflow는 읽기 전용이며 실제 병합은 별도의 사람 승인 PR에서 도입한다. 그때는 `contents: write`와 `pull-requests: write`가 필요하며, PR의 Helm 렌더는 쓰기 권한이 있는 job과 분리한다.
