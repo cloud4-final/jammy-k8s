@@ -1,0 +1,119 @@
+name: monitoring-ci
+
+on:
+  pull_request:
+    paths:
+      - 'deploy/monitoring/**'
+      - 'clusters/**'
+      - '.sops.yaml'
+      - '.github/workflows/monitoring-ci.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  flux-validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install pinned validation tools
+        run: |
+          cd "$RUNNER_TEMP"
+          curl -fsSLO https://dl.k8s.io/release/v1.37.1/bin/linux/amd64/kubectl
+          echo '65691ff77eb6fa44c908b77a1082c9f092c3b9733b5cefabec0d1104890e21a8  kubectl' | sha256sum -c -
+          curl -fsSLO https://github.com/yannh/kubeconform/releases/download/v0.8.0/kubeconform-linux-amd64.tar.gz
+          echo '9bc2bffbf71f261128533edaf912153948b7ff238f9a531ae6d34466ec287883  kubeconform-linux-amd64.tar.gz' | sha256sum -c -
+          tar -xzf kubeconform-linux-amd64.tar.gz kubeconform
+          install -Dm755 kubectl "$RUNNER_TEMP/bin/kubectl"
+          install -Dm755 kubeconform "$RUNNER_TEMP/bin/kubeconform"
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+          python3 -m venv "$RUNNER_TEMP/flux-validation"
+          "$RUNNER_TEMP/flux-validation/bin/python" -m pip install PyYAML==6.0.2
+          echo "$RUNNER_TEMP/flux-validation/bin" >> "$GITHUB_PATH"
+      - name: Validate Flux manifests and SOPS payloads
+        run: |
+          schemas=$(mktemp -d)
+          trap 'rm -rf "$schemas"' EXIT
+          curl -fsSL https://raw.githubusercontent.com/kubernetes/kubernetes/f78e722310e50bcaca9276be22276d9e91d91308/api/openapi-spec/v3/apis__apiextensions.k8s.io__v1_openapi.json -o "$schemas/apiextensions.json"
+          for site in site-a site-b; do
+            # Flux schemas come from the checked-in v2.10.2 export for this site.
+            python3 - "$site" "$schemas" <<'PY'
+          import json
+          import pathlib
+          import re
+          import sys
+
+          import yaml
+
+          site, schema_dir = sys.argv[1:]
+          schema_dir = pathlib.Path(schema_dir)
+
+          def close_objects(node):
+              if isinstance(node, dict):
+                  if ("properties" in node and "additionalProperties" not in node
+                          and not node.get("x-kubernetes-preserve-unknown-fields")):
+                      node["additionalProperties"] = False
+                  for child in node.values():
+                      close_objects(child)
+              elif isinstance(node, list):
+                  for child in node:
+                      close_objects(child)
+
+          crd_group = schema_dir / "apiextensions.k8s.io"
+          crd_group.mkdir(exist_ok=True)
+          components = json.loads((schema_dir / "apiextensions.json").read_text())["components"]
+          close_objects(components)
+          crd_schema = {
+              "$ref": "#/components/schemas/io.k8s.apiextensions-apiserver.pkg.apis.apiextensions.v1.CustomResourceDefinition",
+              "components": components,
+          }
+          (crd_group / "customresourcedefinition_v1.json").write_text(json.dumps(crd_schema))
+
+          tree = pathlib.Path("clusters") / site
+          for doc in yaml.safe_load_all((tree / "flux-system/gotk-components.yaml").read_text()):
+              if not doc or doc["kind"] != "CustomResourceDefinition":
+                  continue
+              spec = doc["spec"]
+              group_dir = schema_dir / spec["group"]
+              group_dir.mkdir(exist_ok=True)
+              for version in spec["versions"]:
+                  path = group_dir / f'{spec["names"]["kind"].lower()}_{version["name"]}.json'
+                  schema = version["schema"]["openAPIV3Schema"]
+                  # Kubeconform strict mode also needs closed CRD object schemas.
+                  close_objects(schema)
+                  path.write_text(json.dumps(schema))
+
+          encrypted = sorted(tree.rglob("*.sops.yaml"))
+          if tree / "monitoring/secret-values.sops.yaml" not in encrypted:
+              sys.exit(f"{site}: missing encrypted monitoring values")
+          for path in encrypted:
+              for doc in yaml.safe_load_all(path.read_text()):
+                  if not isinstance(doc, dict) or not doc.get("sops"):
+                      sys.exit(f"{path}: missing sops metadata")
+                  payloads = [doc[key] for key in ("data", "stringData") if key in doc]
+                  if not payloads or any(
+                      not isinstance(payload, dict) or not payload or any(
+                          not isinstance(value, str) or not re.fullmatch(r"ENC\[.+\]", value)
+                          for value in payload.values()
+                      ) for payload in payloads
+                  ):
+                      sys.exit(f"{path}: invalid encrypted Secret payload")
+              print(f"{path}: ciphertext validated")
+          PY
+            for directory in flux-system monitoring notifications; do
+              echo "Validating $site/$directory"
+              kubectl kustomize "clusters/$site/$directory" |
+                python3 -c '
+          import sys, yaml
+          for doc in yaml.safe_load_all(sys.stdin):
+              if doc and doc.get("kind") == "Secret":
+                  doc.pop("sops", None)
+              print("---")
+              print(yaml.safe_dump(doc), end="")
+          ' |
+                kubeconform -strict -summary -kubernetes-version 1.37.1 \
+                  -schema-location "file://$schemas/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json" \
+                  -schema-location 'https://raw.githubusercontent.com/yannh/kubernetes-json-schema/8f3a9bddccbbf525cf0ec3580f752659011e1fa8/{{.NormalizedKubernetesVersion}}-standalone{{.StrictSuffix}}/{{.ResourceKind}}{{.KindSuffix}}.json'
+            done
+          done

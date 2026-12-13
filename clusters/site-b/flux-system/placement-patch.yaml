@@ -1,0 +1,12 @@
+- op: add
+  path: /spec/template/spec/nodeSelector/jammy.io~1role
+  value: app
+- op: add
+  path: /spec/template/spec/containers/0/resources
+  value:
+    requests:
+      cpu: 100m
+      memory: 128Mi
+    limits:
+      cpu: "1"
+      memory: 1Gi
