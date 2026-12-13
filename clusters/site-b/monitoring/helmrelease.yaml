@@ -7,7 +7,7 @@ metadata:
     kustomize.toolkit.fluxcd.io/prune: disabled
 spec:
   interval: 10m
-  suspend: true
+  suspend: false
   releaseName: monitoring
   targetNamespace: monitoring
   storageNamespace: monitoring
