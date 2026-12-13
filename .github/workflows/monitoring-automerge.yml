@@ -17,6 +17,10 @@ permissions:
   checks: read
   statuses: read
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || inputs.pr }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   decision:
     runs-on: ubuntu-24.04
@@ -54,6 +58,9 @@ jobs:
           fi
           printf '%s\n' '| Gate | Result |' '| --- | --- |' \
             '| Lane | fail: evaluator unavailable |' '| PR | fail: evaluator unavailable |' \
-            '| Paths | fail: evaluator unavailable |' '| Required checks | fail: evaluator unavailable |' \
+            '| Paths | fail: evaluator unavailable |' '| Mergeability | fail: evaluator unavailable |' \
+            '| Lint, unittest, and validate Helm charts | fail: evaluator unavailable |' \
+            '| ShellCheck scripts | fail: evaluator unavailable |' \
+            '| ladder-checks / run | fail: evaluator unavailable |' \
             '| Render site-a | fail: evaluator unavailable |' '| Render site-b | fail: evaluator unavailable |' \
             '' 'manual: evaluator unavailable' >> "$GITHUB_STEP_SUMMARY"

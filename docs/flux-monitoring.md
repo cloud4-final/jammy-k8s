@@ -173,6 +173,10 @@ Flux는 렌더된 27개 객체의 최상위 labels에 `helm.toolkit.fluxcd.io/na
 
 ## 모니터링 PR 병합 판정
 
-`monitoring-automerge`는 `deploy/monitoring/**` PR 또는 수동 실행에서 lane 상태, PR 상태, 변경 경로, head SHA의 필수 체크, 두 사이트의 Helm 렌더 결과를 검사한다. RBAC와 NetworkPolicy에 변경이 없고 lane이 `auto`이며 모든 gate를 통과하면 실행 요약에 `would-merge`를 표시한다. 진행 중인 필수 체크는 `pending`으로 표시하므로 CI 완료 후 PR 번호를 입력해 수동으로 다시 판정할 수 있다.
+`monitoring-automerge`는 `deploy/monitoring/**` PR 또는 수동 실행에서 lane 상태, PR 상태와 병합 가능 여부, 변경 경로, head SHA의 체크 결과를 검사한다. base와 head를 각 SHA로 가져와 두 사이트의 Helm 렌더에서 RBAC와 NetworkPolicy를 비교한다. lane이 `auto`이며 모든 gate를 통과하면 실행 요약에 `would-merge`를 표시한다.
+
+열린 PR의 head SHA에서 `Lint, unittest, and validate Helm charts`, `ShellCheck scripts`, `ladder-checks / run`을 20초 간격으로 최대 10분 확인한다. 기한까지 체크나 병합 가능 여부의 결과가 없으면 해당 gate는 `pending`이고 판정은 `manual`이다. catalog 조회 실패 시 lane은 `unknown`이고 판정은 `manual`이다. CI 완료 후 PR 번호를 입력해 수동으로 다시 판정할 수 있다.
+
+fork PR에도 같은 읽기 전용 판정을 적용한다. `monitoring-automerge.yml`만 수정하는 PR은 경로 필터에 해당하지 않는다. 이 파일과 차트를 함께 바꾼 PR은 경로 gate에서 `manual`로 판정된다. plan-2 Task 9의 workflow 세부 사항은 Part D Revision 5를 따른다.
 
 이 workflow는 읽기 전용이며 실제 병합은 별도의 사람 승인 PR에서 도입한다. 그때는 `contents: write`와 `pull-requests: write`가 필요하며, PR의 Helm 렌더는 쓰기 권한이 있는 job과 분리한다.

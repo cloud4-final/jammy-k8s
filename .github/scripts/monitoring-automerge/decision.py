@@ -10,6 +10,7 @@ import re
 import subprocess
 import tarfile
 import tempfile
+import time
 
 import yaml
 
@@ -17,7 +18,9 @@ import yaml
 CHART = "deploy/monitoring"
 SITES = ("site-a", "site-b")
 KINDS = {"ClusterRole", "ClusterRoleBinding", "Role", "RoleBinding", "NetworkPolicy"}
-CHECKS = ("Lint, unittest, and validate Helm charts", "ShellCheck scripts")
+CHECKS = ("Lint, unittest, and validate Helm charts", "ShellCheck scripts", "ladder-checks / run")
+POLL_INTERVAL = 20
+POLL_LIMIT = 600
 INPUT_ERRORS = (
     OSError, ValueError, KeyError, TypeError, yaml.YAMLError,
     tarfile.TarError, subprocess.SubprocessError,
@@ -31,7 +34,7 @@ def read_input(read):
         return None
 
 
-def api(endpoint, paginate=False):
+def api(endpoint, paginate=False, timeout=60):
     command = ["gh", "api", "--method", "GET"]
     if paginate:
         command.extend(("--paginate", "--slurp"))
@@ -39,7 +42,7 @@ def api(endpoint, paginate=False):
     if env.get("GITHUB_TOKEN"):
         env["GH_TOKEN"] = env["GITHUB_TOKEN"]
     return json.loads(subprocess.check_output(
-        [*command, endpoint], env=env, stderr=subprocess.DEVNULL, timeout=60,
+        [*command, endpoint], env=env, stderr=subprocess.DEVNULL, timeout=timeout,
     ))
 
 
@@ -65,6 +68,43 @@ def check_result(runs, name, sha):
     if any(run["status"] != "completed" for run in matches):
         return "pending: check in progress"
     return "pass"
+
+
+def mergeability_result(pr):
+    if pr is None:
+        return "fail: PR unavailable"
+    state = pr.get("mergeable_state")
+    if state in ("dirty", "blocked"):
+        return f"fail: mergeable_state={state}"
+    if pr.get("mergeable") is False:
+        return "fail: PR is not mergeable"
+    if pr.get("mergeable") is not True or state in (None, "unknown"):
+        return "pending: mergeability unknown"
+    return "pass"
+
+
+def poll_checks_and_mergeability(repo, endpoint, pr):
+    sha = pr["head"]["sha"]
+    deadline = time.monotonic() + POLL_LIMIT
+    runs_url = f"repos/{repo}/commits/{sha}/check-runs?per_page=100"
+    while True:
+        runs = read_input(lambda: [
+            run for page in api(runs_url, paginate=True, timeout=min(60, max(0.001, deadline - time.monotonic())))
+            for run in page["check_runs"]
+        ])
+        if pr["state"] != "open":
+            return runs, pr
+        latest = read_input(lambda: api(endpoint, timeout=min(60, max(0.001, deadline - time.monotonic()))))
+        if latest is None or any(latest[ref]["sha"] != pr[ref]["sha"] for ref in ("base", "head")):
+            return runs, None
+        checks_pending = any(check_result(runs, name, sha).startswith("pending:") for name in CHECKS)
+        mergeability_pending = mergeability_result(latest).startswith("pending:")
+        remaining = deadline - time.monotonic()
+        if latest["state"] != "open" or not (checks_pending or mergeability_pending) or remaining <= 0:
+            return runs, latest
+        time.sleep(min(POLL_INTERVAL, remaining))
+        if remaining <= POLL_INTERVAL:
+            return runs, latest
 
 
 def manifests(documents):
@@ -106,11 +146,12 @@ def paths_result(files, pr):
 def evaluate(lane, pr, files, runs, base, head):
     sha = pr["head"]["sha"] if pr else None
     gates = {
-        "Lane": {"auto": "pass", "manual": "fail: lane=manual"}.get(lane, "fail: lane unavailable"),
+        "Lane": {"auto": "pass", "manual": "fail: lane=manual"}.get(lane, "unknown: lane unavailable"),
         "PR": ("fail: PR unavailable" if pr is None else
                "fail: PR is closed" if pr["state"] != "open" else
                "fail: PR is draft" if pr["draft"] else "pass"),
         "Paths": paths_result(files, pr),
+        "Mergeability": mergeability_result(pr),
     }
     gates.update((name, check_result(runs, name, sha)) for name in CHECKS)
     gates.update((f"Render {site}", render_result(base, head, site)) for site in SITES)
@@ -157,13 +198,10 @@ def live_inputs(number, directory):
     base, head = directory / "base", directory / "head"
     runs = None
     if pr is not None:
-        sha = pr["head"]["sha"]
-        runs = read_input(lambda: [
-            run for page in api(f"repos/{repo}/commits/{sha}/check-runs?per_page=100", paginate=True)
-            for run in page["check_runs"]
-        ])
+        runs, latest = poll_checks_and_mergeability(repo, endpoint, pr)
         for ref, destination in (("base", base), ("head", head)):
             read_input(lambda: render_chart(pr[ref]["sha"], destination))
+        pr = latest
     return lane, pr, files, runs, base, head
 
 
