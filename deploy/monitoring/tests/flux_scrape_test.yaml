@@ -1,0 +1,154 @@
+suite: flux controller pod scraping
+templates:
+  - configmap-scrape.yaml
+  - rbac.yaml
+release:
+  name: monitoring
+  namespace: monitoring
+tests:
+  - it: omits the flux scrape job and flux-system RBAC by default
+    asserts:
+      - notMatchRegex:
+          path: data["scrape.yml"]
+          pattern: 'job_name: flux'
+        template: configmap-scrape.yaml
+      - hasDocuments:
+          count: 8
+        template: rbac.yaml
+      - equal:
+          path: metadata.namespace
+          value: jammy
+        template: rbac.yaml
+        documentSelector:
+          path: kind
+          value: Role
+
+  - it: omits the flux scrape job and flux-system RBAC for Site A values
+    values:
+      - ../values-site-a.yaml
+    asserts:
+      - notMatchRegex:
+          path: data["scrape.yml"]
+          pattern: 'job_name: flux'
+        template: configmap-scrape.yaml
+      - hasDocuments:
+          count: 8
+        template: rbac.yaml
+
+  - it: omits the flux scrape job and flux-system RBAC for Site B values
+    values:
+      - ../values-site-b.yaml
+    asserts:
+      - notMatchRegex:
+          path: data["scrape.yml"]
+          pattern: 'job_name: flux'
+        template: configmap-scrape.yaml
+      - hasDocuments:
+          count: 8
+        template: rbac.yaml
+
+  - it: renders the flux pod scrape job and flux-system Role and RoleBinding when enabled
+    set:
+      fluxScrape.enabled: true
+    asserts:
+      - matchRegex:
+          path: data["scrape.yml"]
+          pattern: 'job_name: flux\n\s+scrape_interval: 15s\n\s+kubernetes_sd_configs:\n\s+- role: pod\n\s+namespaces: \{names: \[flux-system\]\}'
+        template: configmap-scrape.yaml
+      - matchRegex:
+          path: data["scrape.yml"]
+          pattern: 'job_name: flux\n(?:.*\n)*?\s+- source_labels: \[__meta_kubernetes_pod_container_port_name\]\n\s+regex: http-prom\n\s+action: keep'
+        template: configmap-scrape.yaml
+      - matchRegex:
+          path: data["scrape.yml"]
+          pattern: 'job_name: flux\n(?:.*\n)*?\s+- source_labels: \[__meta_kubernetes_pod_container_port_number\]\n\s+regex: "8080"\n\s+action: keep'
+        template: configmap-scrape.yaml
+      - matchRegex:
+          path: data["scrape.yml"]
+          pattern: 'job_name: flux\n(?:.*\n)*?\s+- source_labels: \[__meta_kubernetes_pod_label_app\]\n\s+target_label: controller'
+        template: configmap-scrape.yaml
+      - matchRegex:
+          path: data["scrape.yml"]
+          pattern: 'job_name: flux\n(?:.*\n)*?\s+- target_label: site\n\s+replacement: "jammy-a"'
+        template: configmap-scrape.yaml
+      - hasDocuments:
+          count: 10
+        template: rbac.yaml
+      - isKind:
+          of: Role
+        template: rbac.yaml
+        documentIndex: 8
+      - equal:
+          path: metadata.name
+          value: monitoring-vmagent-flux-pod-sd
+        template: rbac.yaml
+        documentIndex: 8
+      - equal:
+          path: metadata.namespace
+          value: flux-system
+        template: rbac.yaml
+        documentIndex: 8
+      - contains:
+          path: rules
+          content:
+            apiGroups: [""]
+            resources: [pods]
+            verbs: [get, list, watch]
+        template: rbac.yaml
+        documentIndex: 8
+      - isKind:
+          of: RoleBinding
+        template: rbac.yaml
+        documentIndex: 9
+      - equal:
+          path: metadata.name
+          value: monitoring-vmagent-flux-pod-sd
+        template: rbac.yaml
+        documentIndex: 9
+      - equal:
+          path: metadata.namespace
+          value: flux-system
+        template: rbac.yaml
+        documentIndex: 9
+      - equal:
+          path: roleRef
+          value:
+            apiGroup: rbac.authorization.k8s.io
+            kind: Role
+            name: monitoring-vmagent-flux-pod-sd
+        template: rbac.yaml
+        documentIndex: 9
+      - contains:
+          path: subjects
+          content:
+            kind: ServiceAccount
+            name: vmagent
+            namespace: monitoring
+        template: rbac.yaml
+        documentIndex: 9
+
+  - it: honors fluxScrape.namespace and site labels when overridden
+    set:
+      site: jammy-b
+      fluxScrape:
+        enabled: true
+        namespace: custom-flux
+    asserts:
+      - matchRegex:
+          path: data["scrape.yml"]
+          pattern: 'job_name: flux\n(?:.*\n)*?\s+namespaces: \{names: \[custom-flux\]\}'
+        template: configmap-scrape.yaml
+      - matchRegex:
+          path: data["scrape.yml"]
+          pattern: 'job_name: flux\n(?:.*\n)*?\s+replacement: "jammy-b"'
+        template: configmap-scrape.yaml
+      - equal:
+          path: metadata.namespace
+          value: custom-flux
+        template: rbac.yaml
+        documentIndex: 8
+      - equal:
+          path: metadata.namespace
+          value: custom-flux
+        template: rbac.yaml
+        documentIndex: 9
