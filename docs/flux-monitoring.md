@@ -170,3 +170,7 @@ args=(site-b "$cfg" "$api" "$sha" "$scratch/evidence")
 Flux는 렌더된 27개 객체의 최상위 labels에 `helm.toolkit.fluxcd.io/name`, `helm.toolkit.fluxcd.io/namespace`를 추가했다. YAML을 파싱해 비교한 결과 이 labels를 제외하면 manifest가 일치했다. managedFields에는 `helm-controller`의 metadata `Update`가 추가됐고 Pod template 소유권 변화는 관측되지 않았다. 기존 배포와 동일하게 되돌리려면 정상 인수 후 rollback이 필요했다.
 
 참조 [HelmRelease](https://fluxcd.io/flux/components/helm/helmreleases/) · [Flux Uninstall](https://fluxcd.io/flux/installation/uninstall/) · [SOPS 구성](https://fluxcd.io/flux/guides/mozilla-sops/)
+
+## 모니터링 PR 병합 판정
+
+`monitoring-automerge`는 PR의 `monitoring-ci` 성공 직후 또는 기본 브랜치의 `workflow_dispatch`에서 PR 번호(`pr`)를 받아 실행한다. `jammy-docs`의 `ci/catalog.yaml`에서 `DEPLOY-monitoring`이 `auto`이고, 변경 경로가 모두 `deploy/monitoring/**` 아래이며, 양 사이트의 Helm 렌더링에서 `ClusterRole`, `ClusterRoleBinding`, `NetworkPolicy`의 추가·삭제가 없으면 Actions 요약에 `would-merge`를 기록한다. 그 외에는 `manual: <사유>`를 기록한다. 워크플로우 권한은 읽기 전용이며, 실제 병합을 활성화하려면 레인이 `auto`에 도달한 뒤 별도 PR이 필요하다.
