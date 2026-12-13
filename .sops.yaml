@@ -1,0 +1,7 @@
+creation_rules:
+  - path_regex: ^clusters/site-a/.*\.sops\.yaml$
+    encrypted_regex: '^(data|stringData)$'
+    age: age1q9u5hkfs7gcn86xq3zsh4aa9elqlasw7esacqdx655galg6r0quqlw387f,age1ekf2jukawlw4ax44qz9hz6c7ph2x27m3hyvw3r2tu9f9m8gltfhsx26kne
+  - path_regex: ^clusters/site-b/.*\.sops\.yaml$
+    encrypted_regex: '^(data|stringData)$'
+    age: age12nfd7f5e5tu8rxvctnhayp7uq5wh6h6wh53cv9x0rs0e6nk7lsrq5g9ncs,age1ekf2jukawlw4ax44qz9hz6c7ph2x27m3hyvw3r2tu9f9m8gltfhsx26kne

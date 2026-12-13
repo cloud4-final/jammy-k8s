@@ -1,6 +1,7 @@
 site: jammy-a
 
 alloyLogs:
+  enabled: true
   endpoint: http://jammy-main.example.invalid:9428/insert/loki/api/v1/push
 
 natsExporter:
@@ -23,3 +24,13 @@ dataVmExporter:
 garageExporter:
   targets:
     - {name: s3-main, address: s3-main.example.invalid:3903}
+
+postgresExporter:
+  dsnSecretName: pg-mon-prod
+
+alloyOtlp:
+  enabled: true
+
+relays:
+  enabled: false
+  legacyLabels: false

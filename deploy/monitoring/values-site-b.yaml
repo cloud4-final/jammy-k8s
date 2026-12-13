@@ -24,8 +24,11 @@ postgresExporter:
   dsnSecretKey: DATA_SOURCE_NAME
 
 alloyLogs:
-  enabled: false
+  enabled: true
 
-airflowExporter:
-  targets:
-    - {name: airflow-b1, address: airflow-b1-statsd.airflow-test.svc.cluster.local:9102}
+alloyOtlp:
+  enabled: true
+
+relays:
+  enabled: false
+  legacyLabels: false
