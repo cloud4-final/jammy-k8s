@@ -12,7 +12,16 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
+  ladder-checks:
+    uses: cloud4-final/jammy-docs/.github/workflows/ci-checks.yml@main
+    with:
+      repo: jammy-k8s
+
   flux-validate:
     runs-on: ubuntu-latest
     steps:
