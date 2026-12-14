@@ -124,7 +124,9 @@ credential_process = {{ .helperPath }} credential-process --certificate {{ .cert
 {{- $capabilities := include "jammy.serviceCapabilities" $svc | fromJson -}}
 {{- $pipeline := $capabilities.pipeline -}}
 {{- $jetstream := and $pipeline (eq $global.pipelineMode "jetstream") -}}
-{{- $database := or $capabilities.database (and $pipeline (not $jetstream)) -}}
+{{- /* Ingest reads the site lease from the database only when its lease gate is on. */ -}}
+{{- $leaseGate := and (eq $svc "ingest") (eq (toString $app.env.INGEST_LEASE_GATE) "true") -}}
+{{- $database := or $capabilities.database (and $pipeline (not $jetstream)) $leaseGate -}}
 {{- $s3 := $capabilities.s3 -}}
 {{- $archiveAws := and (eq $svc "archiver") (eq (toString $global.archive.store) "aws") -}}
 {{- $secondary := $root.Values.archiver.secondary -}}

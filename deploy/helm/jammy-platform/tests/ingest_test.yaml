@@ -240,3 +240,27 @@ tests:
       - equal:
           path: spec.template.spec.containers[0].resources.limits.memory
           value: 2Gi
+  - it: injects the database secret only when the lease gate is on
+    set:
+      ingest.env.INGEST_LEASE_GATE: "true"
+      ingest.env.INGEST_LEASE_GATE_SECONDS: "165"
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: DATABASE_URL
+            valueFrom:
+              secretKeyRef:
+                name: jammy-platform-test
+                key: DATABASE_URL
+        documentIndex: 0
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: INGEST_LEASE_GATE, value: "true"}
+        documentIndex: 1
+  - it: does not inject the database secret by default
+    asserts:
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          content: {name: DATABASE_URL}
+          any: true
