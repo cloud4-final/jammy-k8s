@@ -94,31 +94,26 @@ kubectl label node cp-main app-main cp-a1 app-a1 cp-a2 app-a2 jammy.io/host-
 
 ---
 
-## 3. CoreDNS Helm 소유권 전환 Cutover Runbook (무중단 `10.43.0.10` 유지)
+## 3. CoreDNS 1단계 HA 추가 배포 Runbook (내장 유지 + `coredns-helm` 2 replicas)
 
-k3s 내장 `coredns` 애드온을 비활성화하고 `deploy/coredns` Helm 차트(3 replicas, 30s toleration, PDB, `jammy.io/host` 분산)로 완전 이관한다.
-이 절차는 Helm CLI(`helm v4.3.1` 기준)만으로 완료되며 Flux(`HelmRelease`)는 필요하지 않다. 추후 필요 시 동일 릴리스(`coredns`, `kube-system` 네임스페이스)를 Flux `HelmRelease`로 인계받을 수 있다.
-**중단 기준(Stop & Rollback Rule): 연속 DNS 프로브에서 조회 실패가 5초를 초과하면 즉시 작업을 중단하고 롤백한다.**
+k3s 내장 `coredns` 애드온(1 replica)은 그대로 유지하고, `deploy/coredns` Helm 차트로 보조 Deployment(`coredns-helm`, 2 replicas, 30s toleration, PDB, `jammy.io/host` 분산)만 추가한다.
+두 Deployment의 selector(`k8s-app: kube-dns` vs `app.kubernetes.io/name: coredns-helm`)는 서로 분리되어 있고, Pod 라벨에만 `k8s-app: kube-dns`를 공유하므로 기존 `svc/kube-dns`(`10.43.0.10`)가 내장 1개 + 추가 2개(총 3개)로 분산 응답한다.
+k3s 설정 변경, k3s 재시작, 애드온 삭제가 모두 필요 없으며 원복은 `helm uninstall` 한 번이다.
+**중단 기준(Stop & Rollback Rule): 연속 DNS 프로브에서 조회 실패가 5초를 초과하면 즉시 `helm uninstall`로 원복한다.**
 
-### `NodeHosts` 제거 근거
+> **사전 준비 참고:** `cp-main`에는 `helm`이 설치되어 있지 않을 수 있으므로 로컬/운영 머신(`kubeconfig` 연결)에서 실행하거나 `helm` 바이너리를 준비한다. 또한 k3d 리허설(`v1.31.5-k3s1`)과 라이브 클러스터(`v1.37.2+k3s1`) 간 k3s/CoreDNS 버전 차이가 있으므로, 라이브 설치 전 `cm/coredns`와 `sa/coredns` 존재를 먼저 확인한다.
 
-- k3s 내장 CoreDNS 애드온을 비활성화하면 k3s가 `kube-system/coredns` ConfigMap의 `NodeHosts` 키를 더 이상 자동 갱신하지 않는다.
-- 저장소 내 모든 Helm 차트(`deploy/helm/`, `deploy/monitoring/`)와 문서를 점검한 결과 클러스터 내부 워크로드 중 `cp-main`, `app-main`, `cp-a1`, `app-a1`, `cp-a2`, `app-a2` 노드명을 CoreDNS `NodeHosts`로 조회하는 대상은 없다(노드 지정은 `kubernetes.io/hostname` 라벨 셀렉터만 사용).
-- 따라서 `deploy/coredns` 차트의 `ConfigMap/coredns`에서는 `hosts /etc/coredns/NodeHosts` 블록을 제거하고 `kubernetes` 플러그인만 유지한다.
-
-### a. 사전 점검 및 백업
+### a. 사전 점검
 
 ```sh
 helm version
 kubectl -n kube-system get deploy,svc,cm,sa -l k8s-app=kube-dns -o wide
 kubectl -n kube-system get endpoints kube-dns
-kubectl -n kube-system get deploy/coredns svc/kube-dns cm/coredns sa/coredns -o yaml > /tmp/k3s-coredns-ns-backup.yaml
-kubectl get clusterrole/system:coredns clusterrolebinding/system:coredns -o yaml > /tmp/k3s-coredns-rbac-backup.yaml
 ```
 
-### b. 연속 DNS 프로브 시작 (Cutover 전 기간 유지)
+### b. 연속 DNS 프로브 시작 (설치·원복·재설치 전 기간 유지)
 
-컨트롤 플레인 재시작 영향을 받지 않는 워커 노드(`app-a1`)에 디버그 파드를 고정하고, `--command`로 `sh`를 지정해 `10.43.0.10`으로 매초 질의하며 실패 시 타임스탬프를 기록한다. **성공 기준: 5초 초과 실패 없음 (목표 실패 0건).**
+`dig`는 `SERVFAIL`이나 `NXDOMAIN`에서도 종료 코드가 `0`이므로, 반드시 응답 헤더의 `status: NOERROR`와 실제 `A` 레코드(`ANSWER`) 존재 여부를 함께 검증한다.
 
 ```sh
 kubectl -n default run dns-probe \
@@ -130,9 +125,11 @@ kubectl -n default run dns-probe \
     echo "PROBE_START $(date -u +%Y-%m-%dT%H:%M:%SZ)"
     while true; do
       total=$((total+1))
-      if ! dig +time=1 +tries=1 +short kubernetes.default.svc.cluster.local @10.43.0.10 >/dev/null 2>&1; then
+      out=$(dig +time=1 +tries=1 +noall +comments +answer kubernetes.default.svc.cluster.local @10.43.0.10 2>&1)
+      rc=$?
+      if [ $rc -ne 0 ] || ! echo "$out" | grep -q "status: NOERROR" || ! echo "$out" | grep -qE "[[:space:]]A[[:space:]]+[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+"; then
         fail=$((fail+1))
-        echo "FAIL $(date -u +%Y-%m-%dT%H:%M:%SZ) total=$total fail=$fail"
+        echo "FAIL $(date -u +%Y-%m-%dT%H:%M:%SZ) total=$total fail=$fail rc=$rc"
       elif [ $((total % 10)) -eq 0 ]; then
         echo "HEARTBEAT $(date -u +%Y-%m-%dT%H:%M:%SZ) total=$total fail=$fail"
       fi
@@ -141,121 +138,52 @@ kubectl -n default run dns-probe \
 kubectl -n default wait --for=condition=Ready pod/dns-probe --timeout=60s
 ```
 
-### c. Step 1 (무중단): `coredns-helm` 보조 Deployment 선배포
-
-k3s 애드온이 `coredns`/`kube-dns` 오브젝트 이름을 점유하고 있으므로, 먼저 동일 차트(`deploy/coredns`)를 `nameOverride=coredns-helm`으로 설치해 두 번째 Deployment(`coredns-helm`)만 띄운다. 이때 `Service`, `ConfigMap`, `ServiceAccount`, `RBAC`, `PDB`는 생성하지 않으며, 동일 라벨(`k8s-app: kube-dns`)을 사용해 기존 `svc/kube-dns`(`10.43.0.10`)가 양쪽 파드로 로드밸런싱하도록 한다.
+### c. 설치: `coredns-helm` 2 replicas 배포 및 엔드포인트 확인
 
 ```sh
-helm install coredns deploy/coredns -n kube-system -f deploy/coredns/values-site-a.yaml \
-  --set nameOverride=coredns-helm \
-  --set service.enabled=false \
-  --set configMap.enabled=false \
-  --set serviceAccount.create=false \
-  --set rbac.create=false \
-  --set pdb.enabled=false
+helm install coredns-extra deploy/coredns -n kube-system -f deploy/coredns/values-site-a.yaml --wait
 kubectl -n kube-system rollout status deploy/coredns-helm --timeout=90s
+kubectl -n kube-system get pods -l k8s-app=kube-dns -o wide
+kubectl -n kube-system get endpoints kube-dns
 for ip in $(kubectl -n kube-system get pods -l k8s-app=kube-dns -o jsonpath='{.items[*].status.podIP}'); do
   echo "Testing pod $ip"
-  kubectl -n default exec dns-probe -- dig +time=1 +tries=1 +short kubernetes.default.svc.cluster.local @"$ip"
-done
-kubectl -n default exec dns-probe -- dig +time=1 +tries=1 +short kubernetes.default.svc.cluster.local @10.43.0.10
-```
-
-### d. Step 2: k3s `coredns` 비활성화 및 애드온 제거 대기
-
-**k3s 동작 특성 (k3d `v1.31.5-k3s1` 리허설로 실측 확인):**
-- `/etc/rancher/k3s/config.yaml`에 `disable: [traefik, coredns]`를 넣고 `k3s`를 재시작하면, k3s는 `/var/lib/rancher/k3s/server/manifests/coredns.yaml` 처리를 중단하고 재시작 약 20~30초 뒤 비동기적으로 `addon.k3s.cattle.io/coredns`를 삭제(`DeletingManifest addon/coredns`)한다.
-- 이때 `objectset.rio.cattle.io/owner-name: coredns` 메타데이터가 남아 있는 오브젝트는 k3s에 의해 함께 삭제된다.
-- 따라서 **반드시 `coredns-helm`(3 replicas)이 정상 서빙 중인 상태에서**:
-  1. 공유 리소스(`svc/kube-dns`, `cm/coredns`, `sa/coredns`, `clusterrole/system:coredns`, `clusterrolebinding/system:coredns`)의 `objectset.rio.cattle.io/*` 메타데이터만 제거해 고아화하고(`deploy/coredns`는 남겨 k3s가 정리하도록 함),
-  2. `cp-main`, `cp-a1`, `cp-a2`에 한 번에 한 노드씩 `disable: [..., coredns]`를 적용해 `k3s`를 재시작한 뒤,
-  3. **`addon/coredns` 및 기존 `deploy/coredns`가 삭제될 때까지 대기**한다(이 동안 `coredns-helm`이 최소 1개 이상 — 실제 3개 — 파드로 계속 DNS 서빙).
-
-1. `objectset.rio.cattle.io/*` 소유권 메타데이터 제거 (`deploy/coredns`는 제외):
-
-```sh
-for res in svc/kube-dns cm/coredns sa/coredns; do
-  kubectl -n kube-system annotate "$res" \
-    objectset.rio.cattle.io/applied- \
-    objectset.rio.cattle.io/id- \
-    objectset.rio.cattle.io/owner-gvk- \
-    objectset.rio.cattle.io/owner-name- \
-    objectset.rio.cattle.io/owner-namespace- --overwrite
-  kubectl -n kube-system label "$res" objectset.rio.cattle.io/hash- --overwrite
-done
-for res in clusterrole/system:coredns clusterrolebinding/system:coredns; do
-  kubectl annotate "$res" \
-    objectset.rio.cattle.io/applied- \
-    objectset.rio.cattle.io/id- \
-    objectset.rio.cattle.io/owner-gvk- \
-    objectset.rio.cattle.io/owner-name- \
-    objectset.rio.cattle.io/owner-namespace- --overwrite
-  kubectl label "$res" objectset.rio.cattle.io/hash- --overwrite
+  kubectl -n default exec dns-probe -- dig +time=1 +tries=1 +noall +comments +answer kubernetes.default.svc.cluster.local @"$ip"
 done
 ```
 
-2. `cp-main`, `cp-a1`, `cp-a2`에 **한 번에 한 노드씩** `/etc/rancher/k3s/config.yaml` 수정 후 `sudo systemctl restart k3s` (기존 `disable:` 목록이 있으면 `coredns`를 추가):
+### d. 원복(`helm uninstall`) 및 재설치 중 `kube-dns` 엔드포인트 유지 확인
 
-```yaml
-disable:
-  - traefik
-  - coredns
-```
+원복 시 `coredns-helm` 파드 2개가 제거되더라도 내장 `coredns` 파드 1개가 `kube-dns` 엔드포인트에 항상 1개 이상 남는지 확인한다.
 
 ```sh
-sudo systemctl restart k3s
-sudo k3s kubectl get nodes
-sudo k3s kubectl get --raw='/readyz'
+helm uninstall coredns-extra -n kube-system --wait
+kubectl -n kube-system get endpoints kube-dns
+kubectl -n kube-system get pods -l k8s-app=kube-dns -o wide
 ```
 
-3. `coredns-helm`이 계속 서빙하는 상태에서 k3s가 기존 `deploy/coredns`를 삭제할 때까지 대기:
-
-```sh
-until ! kubectl -n kube-system get deploy/coredns >/dev/null 2>&1; do sleep 2; done
-kubectl -n kube-system get pods -l k8s-app=kube-dns
-```
-
-### e. Step 3: `helm upgrade`로 잔여 오브젝트 인계 및 최종 `Deployment/coredns` 전환
-
-`helm v4.3.1`은 `--take-ownership` 플래그를 지원하며 기본으로 Server-Side Apply(SSA)를 사용하므로, 기존 k3s `deploy@...`가 소유한 `managedFields`(`ConfigMap/coredns` 등)를 덮어쓰려면 `--take-ownership`과 `--force-conflicts`를 함께 지정한다. (만약 `--take-ownership`을 지원하지 않는 하위 Helm 버전을 쓰는 경우에는 `kubectl annotate/label`로 `meta.helm.sh/release-name=coredns`, `meta.helm.sh/release-namespace=kube-system`, `app.kubernetes.io/managed-by=Helm`을 먼저 부여한 뒤 `helm upgrade`를 실행한다.)
-
-```sh
-helm upgrade coredns deploy/coredns -n kube-system -f deploy/coredns/values-site-a.yaml \
-  --take-ownership --force-conflicts --wait --timeout 90s
-kubectl -n kube-system rollout status deploy/coredns --timeout=90s
-```
-
-최종 검증 및 프로브 로그 확인:
+### e. 프로브 결과 확인 및 정리
 
 ```sh
 kubectl -n default logs dns-probe --tail=50
-kubectl -n kube-system get deploy,svc,cm,sa,pdb -l k8s-app=kube-dns
+kubectl -n kube-system get deploy,pdb -l k8s-app=kube-dns
 kubectl -n kube-system get endpoints kube-dns
 kubectl -n default delete pod dns-probe
 ```
 
 ### f. k3d 리허설 실측 결과
 
-- 환경: `k3d v5.8.3` (`rancher/k3s:v1.31.5-k3s1`, **3 servers + 2 agents**, `jammy.io/host` 라벨 적용, `dns-probe`를 `agent-0`에 고정, `helm v4.3.1`).
-- 절차: Step a(백업) → Step b(`dns-probe` `--command -- sh -c ...`) → Step c(`helm install coredns ... --set nameOverride=coredns-helm`, 파드 IP 및 `10.43.0.10` 검증) → Step d(`objectset.rio.cattle.io/*` 제거 → 3개 서버 노드 `server-0`/`server-1`/`server-2` 순차 `disable: coredns` 재시작 → `deploy/coredns` 삭제 대기) → Step e(`helm upgrade coredns ... --take-ownership --force-conflicts --wait`) → Step g(3개 서버 노드 `disable` 제거 순차 재시작 + `helm uninstall` + 백업 SSA 복원).
-- 결과 (`dns-probe` 로그 `total=100 fail=6`, 최대 연속 중단 <= 1~2초로 5초 롤백 기준 이내):
-  - Step c(`coredns-helm` 선배포): **`fail=0`** (`total=1..60`).
-  - Step d(3개 서버 순차 재시작 및 k3s 애드온 `deploy/coredns` 삭제): **`fail=5`** (`total=68, 72, 79, 80, 81`에서 각 1초 단발 실패; 컨트롤 플레인 노드에 배치된 파드 재시작 및 기존 k3s `deploy/coredns` 파드 종료 시점 엔드포인트 전환에 따른 지연).
-  - Step e(`helm upgrade --take-ownership --force-conflicts --wait`로 `coredns-helm` → `coredns` 전환): **`fail=1`** (`total=98`에서 1초 단발 실패; `coredns-helm` 제거 후 `Deployment/coredns` 3/3 Ready 전환 구간).
-  - `service/kube-dns`(`10.43.0.10`)는 전환 전 기간 재생성 없이 유지되었으며, Step g 롤백으로 k3s `deploy/coredns`(`1.12.0`) 및 `@10.43.0.10` 응답이 정상 복원됨을 확인한 뒤 리허설 클러스터를 삭제함.
+- 환경: `k3d` (`rancher/k3s:v1.31.5-k3s1`, 3 servers + 1 agent, `jammy.io/host` 라벨 적용, `dns-probe`를 `agent-0`에 고정).
+- 검증 항목: `dig` 응답에서 `status: NOERROR`와 실제 `A` 레코드가 모두 있을 때만 성공으로 판정.
+- 결과 (`total=120`, `fail=1`, 최대 연속 실패 1초로 5초 롤백 기준 이내):
+  - `helm install coredns-extra`: 내장 `coredns`(1) + `coredns-helm`(2) 총 3개 파드 Ready 및 `kube-dns` 엔드포인트 3개 확인.
+  - 내장 CoreDNS 호스트(`server-0`) `docker stop`: 엔드포인트 2개(`coredns-helm` 2개) 유지, 전환 순간 1초 단발 타임아웃(`total=52, rc=9`) 외 연속 응답 성공.
+  - `helm uninstall coredns-extra --wait`: 제거 중에도 `kube-dns` 엔드포인트가 1개 이상(내장 `coredns` 1개) 유지됨을 확인.
+  - 재설치(`helm install coredns-extra`)까지 정상 완료 후 리허설 클러스터 삭제.
 
 ### g. 롤백 절차 (5초 초과 실패 또는 이상 발생 시 즉시 실행)
 
-1. `cp-main`, `cp-a1`, `cp-a2`의 `/etc/rancher/k3s/config.yaml`에서 `coredns`를 `disable` 목록에서 제거하고 한 노드씩 `sudo systemctl restart k3s`를 실행한다.
-2. Helm 릴리스가 `coredns-helm` 단계(Step c)에 있다면 `helm uninstall coredns -n kube-system`으로 정리하고, Step e까지 진행된 상태라면 `helm rollback coredns 1 -n kube-system` 또는 `helm uninstall coredns -n kube-system`으로 Helm 관리 리소스를 제거한다.
-3. 백업 YAML(`List` 내부 항목 포함)에서 `resourceVersion`, `uid`, `creationTimestamp`를 제거한 뒤 기존 오브젝트를 복원한다:
-
 ```sh
-helm uninstall coredns -n kube-system --ignore-not-found
-sed -E '/^ *(resourceVersion|uid|creationTimestamp):/d' /tmp/k3s-coredns-ns-backup.yaml \
-  | kubectl apply --server-side --force-conflicts -f -
-sed -E '/^ *(resourceVersion|uid|creationTimestamp):/d' /tmp/k3s-coredns-rbac-backup.yaml \
-  | kubectl apply --server-side --force-conflicts -f -
-kubectl -n kube-system delete pdb/coredns --ignore-not-found
-kubectl -n kube-system rollout status deploy/coredns --timeout=90s
+helm uninstall coredns-extra -n kube-system --ignore-not-found --wait
+kubectl -n kube-system get endpoints kube-dns
+kubectl -n kube-system get pods -l k8s-app=kube-dns -o wide
 ```

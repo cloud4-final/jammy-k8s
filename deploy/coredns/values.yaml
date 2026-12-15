@@ -1,7 +1,8 @@
+# 추가 CoreDNS 파드(Deployment)만 배포한다. k3s 내장 coredns 오브젝트(ConfigMap, ServiceAccount, Service kube-dns)는 재사용한다.
 site: jammy-a
-nameOverride: ""
+nameOverride: coredns-helm
 
-replicas: 3
+replicas: 2
 revisionHistoryLimit: 3
 
 image:
@@ -11,43 +12,10 @@ image:
 
 priorityClassName: system-cluster-critical
 
-serviceAccount:
-  create: true
-  name: coredns
-
-rbac:
-  create: true
-
-configMap:
-  enabled: true
-  name: coredns
-  customConfigMapName: coredns-custom
-  corefile: |
-    .:53 {
-        errors
-        health
-        ready
-        kubernetes cluster.local in-addr.arpa ip6.arpa {
-          pods insecure
-          fallthrough in-addr.arpa ip6.arpa
-        }
-        prometheus :9153
-        cache 30
-        loop
-        reload
-        loadbalance
-        import /etc/coredns/custom/*.override
-        forward . /etc/resolv.conf
-    }
-    import /etc/coredns/custom/*.server
-
-service:
-  enabled: true
-  name: kube-dns
-  clusterIP: 10.43.0.10
-  annotations:
-    prometheus.io/port: "9153"
-    prometheus.io/scrape: "true"
+# k3s 소유 오브젝트 이름 (생성하지 않음)
+serviceAccountName: coredns
+configMapName: coredns
+customConfigMapName: coredns-custom
 
 pdb:
   enabled: true

@@ -2,7 +2,7 @@
 apiVersion: policy/v1
 kind: PodDisruptionBudget
 metadata:
-  name: coredns
+  name: {{ include "coredns.deploymentName" . }}
   namespace: {{ .Release.Namespace }}
   labels:
     k8s-app: kube-dns

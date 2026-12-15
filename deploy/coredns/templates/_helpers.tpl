@@ -1,5 +1,5 @@
 {{- define "coredns.deploymentName" -}}
-{{- default "coredns" .Values.nameOverride -}}
+{{- default "coredns-helm" .Values.nameOverride -}}
 {{- end -}}
 
 {{- define "coredns.labels" -}}

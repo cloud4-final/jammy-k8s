@@ -12,7 +12,7 @@ spec:
   revisionHistoryLimit: {{ .Values.revisionHistoryLimit }}
   selector:
     matchLabels:
-      k8s-app: kube-dns
+      app.kubernetes.io/name: {{ include "coredns.deploymentName" . }}
   strategy:
     type: RollingUpdate
     rollingUpdate:
@@ -22,9 +22,10 @@ spec:
     metadata:
       labels:
         k8s-app: kube-dns
+        app.kubernetes.io/name: {{ include "coredns.deploymentName" . }}
         {{- include "coredns.labels" . | nindent 8 }}
     spec:
-      serviceAccountName: {{ .Values.serviceAccount.name }}
+      serviceAccountName: {{ .Values.serviceAccountName }}
       priorityClassName: {{ .Values.priorityClassName }}
       dnsPolicy: Default
       restartPolicy: Always
@@ -119,12 +120,14 @@ spec:
         - name: config-volume
           configMap:
             defaultMode: 420
-            name: {{ .Values.configMap.name }}
+            name: {{ .Values.configMapName }}
             items:
               - key: Corefile
                 path: Corefile
+              - key: NodeHosts
+                path: NodeHosts
         - name: custom-config-volume
           configMap:
             defaultMode: 420
-            name: {{ .Values.configMap.customConfigMapName }}
+            name: {{ .Values.customConfigMapName }}
             optional: true
