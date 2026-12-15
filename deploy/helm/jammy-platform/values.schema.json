@@ -284,6 +284,7 @@
         "stream": {"type": "string", "pattern": "^[^.,* >/[:space:]]+$"},
         "natsUrlSecretKey": {"type": "string", "minLength": 1},
         "nodeSelector": {"type": "object", "additionalProperties": {"type": "string"}},
+        "env": {"type": "object"},
         "service": {"$ref": "#/definitions/service"}
       }
     },
