@@ -99,13 +99,13 @@ kubectl label node cp-main app-main cp-a1 app-a1 cp-a2 app-a2 jammy.io/host-
 
 k3s 내장 `Deployment/coredns`(replicas 1)를 `deploy/coredns` 차트의 `Deployment/coredns-ha`(3 replicas, 물리 호스트 단위 강제 분산)로 교체한다. 기존 `Service/kube-dns`(`10.43.0.10`, selector `k8s-app=kube-dns`)는 그대로 쓴다. 차트는 파드 템플릿에만 `k8s-app=kube-dns`를 붙이고 Deployment selector는 `app.kubernetes.io/name=coredns-ha`만 쓰므로 내장 CoreDNS와 selector가 겹치지 않는다.
 
-> 증거 대기: 아래 k3d 리허설 실측(§3g)은 측정 전이다. 실측이 채워지기 전에는 실클러스터에 적용하지 않는다.
+> k3d 리허설 실측은 §3g에 있다. 실클러스터에는 아직 적용하지 않았다.
 
 **원칙**
 - 어느 단계에서도 `kube-dns` 엔드포인트가 0개가 되면 안 된다. 순서는 설치(둘 다 서비스) → `Service` orphan → k3s `disable` → 내장 제거다.
 - k3s는 addon을 `disable`하면 그 addon이 만든 모든 객체(`Service/kube-dns` 포함)를 삭제한다(k3s `v1.37.2+k3s1` `pkg/deploy/controller.go`의 `delete`: 빈 객체 집합을 owner와 함께 apply). 따라서 `disable` 전에 `Service/kube-dns`에서 k3s ownership 메타데이터를 제거한다.
 - `disable: [coredns]`이면 k3s가 `ConfigMap/coredns`의 `NodeHosts`를 더 이상 갱신하지 않는다(`pkg/server/server.go`: `node.Register(..., !Skips["coredns"], ...)`, `pkg/node/controller.go`: `h.modCoreDNS && node != nil`일 때만 갱신). 노드 이름 해석은 차트 `values.yaml`의 `nodeHosts` 정적 목록이 담당하며 노드 추가·삭제·IP 변경 시 직접 갱신한다(§3h).
-- **중단 기준: 어느 프로브(UDP 또는 TCP)에서 `FAIL`이 2회 연속이면 즉시 해당 단계 롤백을 실행한다.**
+- **중단 기준: 어느 프로브(UDP 또는 TCP)에서 `FAIL`이 3회 연속이면 즉시 해당 단계 롤백을 실행한다.** 리허설에서 정상 전환 중에도 연속 2회(3초)까지는 발생했다.
 
 ### 사전 준비
 
@@ -124,7 +124,11 @@ k3s 내장 `Deployment/coredns`(replicas 1)를 `deploy/coredns` 차트의 `Deplo
 kubectl get nodes -L jammy.io/host
 kubectl -n kube-system get deploy/coredns svc/kube-dns endpoints/kube-dns -o wide
 kubectl -n kube-system get svc kube-dns -o jsonpath='{.metadata.annotations}{"\n"}{.metadata.labels}{"\n"}' > kube-dns-ownership.before
+kubectl -n kube-system get svc kube-dns -o jsonpath='{.metadata.labels.objectset\.rio\.cattle\.io/hash}' > kube-dns-hash.before
+cat kube-dns-hash.before
 ```
+
+`kube-dns-hash.before`는 40자리 값이어야 하며 롤백(§3i)에 필요하므로 지우지 않는다.
 
 프로브는 `docs/coredns-probe.sh`를 쓴다. 서로 다른 두 노드에서 실행하며(재시작 대상이 아니고 `coredns` 파드가 없는 `app-*` 노드), UDP와 TCP를 각각 1초에 1회 조회한다. 조회는 `status: NOERROR`이고 답변 A 레코드가 비어 있지 않을 때만 성공이다(`dig` 종료 코드만으로 판단하지 않는다).
 
@@ -179,7 +183,7 @@ kubectl -n kube-system get svc kube-dns -o jsonpath='{.spec.clusterIP}{"\n"}'
 
 `grep -c`가 `0`이고 `clusterIP`가 `10.43.0.10`이어야 한다. 이 상태에서는 k3s가 이 `Service`를 삭제하지 않는다.
 
-롤백(이 단계): 되돌릴 필요가 없다. `disable`을 적용하지 않으면 객체가 그대로 남는다. k3s가 `coredns` addon을 다시 apply하면 ownership이 자동으로 다시 붙는다.
+롤백(이 단계): §3i의 "ownership 복원" 명령을 실행한다. ownership은 자동으로 다시 붙지 않는다. orphan 상태에서 k3s가 `coredns` addon을 다시 apply하면 `Service "kube-dns" is invalid: spec.clusterIPs`로 `ApplyManifestFailed`가 반복된다. 서비스에는 영향이 없지만 이 상태를 오래 두지 말고 §3c와 §3d는 같은 작업 창에서 진행한다.
 
 ### d. k3s `disable: [coredns]` 서버별 롤링 적용 (`cp-a1` → `cp-a2` → `cp-main`, 한 번에 하나)
 
@@ -215,7 +219,7 @@ kubectl -n default logs dns-probe-2 --tail=20
 
 `coredns-ha` 3개가 `Ready`이고 엔드포인트가 0개가 아니어야 한다.
 
-롤백(이 단계): 해당 서버에서 백업 `config.yaml.bak.<TIMESTAMP>`으로 복원하고 `sudo systemctl restart k3s`. 이미 삭제된 내장 객체는 k3s가 다시 apply해 복구한다.
+롤백(이 단계): §3i 전체 롤백을 따른다. 백업 복원만으로는 orphan된 `Service` 때문에 k3s의 addon apply가 실패한다.
 
 ### e. 내장 제거 확인
 
@@ -237,7 +241,23 @@ kubectl -n default delete pod dns-probe-1 dns-probe-2
 
 ### g. k3d 리허설 실측 결과
 
-(측정 대기)
+환경: k3d `rancher/k3s:v1.37.2-k3s1`, server 3 + agent 2. 가짜 물리 호스트 `h1`={server-0, agent-0}, `h2`={server-1, agent-1}, `h3`={server-2}. 프로브 2개(agent-0, agent-1), UDP·TCP 각 약 1회/초, `status: NOERROR` + 답변 일치만 성공.
+
+| 단계 | 실패 조회 (프로브1 / 프로브2) | 최장 실패 구간 | 결과 |
+| --- | --- | --- | --- |
+| 내장만 (baseline) | 0 / 0 | 0 | |
+| 차트 설치 (동시 서비스) | 0 / 0 | 0 | `coredns-ha` 3개가 h1·h2·h3에 1개씩, 엔드포인트 4개, 파드별 UDP·TCP `NOERROR` |
+| `Service` orphan | 0 / 0 | 0 | `clusterIP` 유지 |
+| `disable` 서버 3대 롤링 | 2 / 0 (UDP) | 1회, 1초 | 내장 `Deployment` 제거, `Service/kube-dns` 유지 |
+| server-1 정지 → 기동 | 0 / 0 | 0 | 대체 파드가 같은 호스트의 agent-1에 배치 |
+| server-2(h3 유일 노드) 정지 → 기동 | 0 / 0 | 0 | 대체 파드가 h2에 배치 (`Pending` 아님, h2에 2개) |
+| `disable` 제거 3대 롤링 | 2 / 1 | 2회, 3초 | 내장 재생성. `Service` 재인수 실패, ownership 복원 후 `AppliedManifest` (uid 동일) |
+| `helm uninstall` | 0 / 0 | 0 | 내장 파드만 엔드포인트 |
+| 대조군: orphan 없이 `disable` | 183 / 184 | 124초 | `Service/kube-dns` 삭제, 자동 재생성 없음. `disable` 제거 후 새 uid로 생성 |
+
+- 호스트 전체가 내려가면 `nodeTaintsPolicy: Honor`가 그 호스트를 분산 계산에서 빼므로 대체 파드는 다른 호스트에 뜬다. 호스트가 복귀해도 자동 재배치되지 않는다. 노드 복구 후 `kubectl -n kube-system get pods -l app.kubernetes.io/name=coredns-ha -o wide`로 확인하고 몰려 있으면 `kubectl -n kube-system rollout restart deploy/coredns-ha`를 실행한다 (리허설에서 3개 호스트로 재분산 확인).
+- 내장 복구 직후 내장 파드는 `ConfigMap/coredns`에 `NodeHosts`가 채워질 때까지 `FailedMount`였고 `Ready`까지 약 4분이 걸렸다.
+- `docker stop`은 정상 종료라 실제 장비 전원 차단의 감지 지연(`node-monitor-grace-period` + toleration 30초)은 측정하지 않았다. `systemctl restart k3s`는 실행 중인 파드를 유지하므로 컨테이너를 재시작한 리허설보다 영향이 작을 것으로 예상하지만 측정하지 않았다.
 
 ### h. 노드 변경 시 NodeHosts 갱신
 
@@ -252,16 +272,30 @@ helm upgrade coredns deploy/coredns -n kube-system --wait
 
 ### i. 전체 롤백 (`disable` 제거 + 내장 복구 + 차트 제거)
 
+1. 서버 3대에서 한 번에 하나씩 백업 설정을 복원하고 재시작한다.
+
 ```sh
 sudo cp -a /etc/rancher/k3s/config.yaml.bak.<TIMESTAMP> /etc/rancher/k3s/config.yaml
 sudo systemctl restart k3s
-kubectl -n kube-system rollout status deploy/coredns --timeout=120s
-kubectl -n kube-system get endpointslices -l kubernetes.io/service-name=kube-dns
 ```
 
-서버 3대에 한 번에 하나씩 적용한다. 내장 `Deployment/coredns`가 `Ready`가 되고 엔드포인트에 내장 파드가 보인 뒤에만 차트를 제거한다.
+2. 3대 모두 복원한 뒤 ownership을 복원한다. `disable`이 남은 서버가 있는 동안에는 복원하지 않는다(그 서버가 재시작하면 `Service`를 삭제한다).
 
 ```sh
+kubectl -n kube-system annotate --overwrite svc kube-dns objectset.rio.cattle.io/id= \
+  'objectset.rio.cattle.io/owner-gvk=k3s.cattle.io/v1, Kind=Addon' \
+  objectset.rio.cattle.io/owner-name=coredns objectset.rio.cattle.io/owner-namespace=kube-system
+kubectl -n kube-system label --overwrite svc kube-dns objectset.rio.cattle.io/hash=$(cat kube-dns-hash.before)
+kubectl -n kube-system get events --field-selector involvedObject.kind=Addon --sort-by=.lastTimestamp | grep coredns | tail -3
+```
+
+`AppliedManifest addon/coredns`가 보여야 한다.
+
+3. 내장 `Deployment/coredns`가 `1/1`이고 엔드포인트에 내장 파드가 보인 뒤에만 차트를 제거한다(수 분 걸릴 수 있다).
+
+```sh
+kubectl -n kube-system rollout status deploy/coredns --timeout=600s
+kubectl -n kube-system get endpointslices -l kubernetes.io/service-name=kube-dns
 helm uninstall coredns -n kube-system --wait
 kubectl -n kube-system get endpointslices -l kubernetes.io/service-name=kube-dns
 ```
