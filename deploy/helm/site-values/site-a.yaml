@@ -84,7 +84,7 @@ ingest:
       maxAge: 168h
       maxBytes: 1GiB
   env:
-    NATS_DONT_RANDOMIZE: "true"
+    NATS_DONT_RANDOMIZE: "false"
   instances:
     - name: a1
       stream: raw-a1
