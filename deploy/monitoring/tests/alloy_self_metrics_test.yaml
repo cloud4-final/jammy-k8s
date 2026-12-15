@@ -63,3 +63,28 @@ tests:
       - notMatchRegex:
           path: data["config.alloy"]
           pattern: ':8428/api/v1/write"\n\s+queue_config[^}]+}\s+}\s+endpoint'
+  - it: raises the Alloy memory limit for Site A and keeps 128Mi by default
+    template: alloy-logs.yaml
+    values:
+      - ../values-site-a.yaml
+    documentSelector:
+      path: kind
+      value: DaemonSet
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].resources.limits.memory
+          value: 192Mi
+      - equal:
+          path: spec.template.spec.containers[0].resources.limits.cpu
+          value: 100m
+  - it: keeps 128Mi without Site A values
+    template: alloy-logs.yaml
+    set:
+      alloyLogs.enabled: true
+    documentSelector:
+      path: kind
+      value: DaemonSet
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].resources.limits.memory
+          value: 128Mi
