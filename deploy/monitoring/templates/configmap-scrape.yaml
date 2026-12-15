@@ -68,10 +68,10 @@ data:
         static_configs:
           - targets: ["vm:8428"]
             labels: {site: {{ .Values.site | quote }}, target: vm}
-          - targets: ["vmagent-a1:8429"]
-            labels: {site: {{ .Values.site | quote }}, target: vmagent-a1}
-          - targets: ["vmagent-a2:8429"]
-            labels: {site: {{ .Values.site | quote }}, target: vmagent-a2}
+          - targets: [{{ printf "%s:8429" .Values.vmagent.names.a1 | quote }}]
+            labels: {site: {{ .Values.site | quote }}, target: {{ .Values.vmagent.names.a1 }}}
+          - targets: [{{ printf "%s:8429" .Values.vmagent.names.a2 | quote }}]
+            labels: {site: {{ .Values.site | quote }}, target: {{ .Values.vmagent.names.a2 }}}
       - job_name: kube-state-metrics
         honor_labels: true
         scrape_interval: 15s

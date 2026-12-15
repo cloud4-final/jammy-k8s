@@ -38,8 +38,10 @@ unreachable tolerations.
 
 The scrape jobs keep the names `jammy`, `nats`, `postgres`, `vm`,
 `kube-state-metrics`, `kubelet`, and `cadvisor`. Pod discovery is scoped to
-`jammy`. The `vm` job targets `vm:8428`, `vmagent-a1:8429`, and
-`vmagent-a2:8429`.
+`jammy`. The `vm` job targets `vm:8428` and the two per-agent Services
+on port 8429. `vmagent.names.a1` and `vmagent.names.a2` set the Deployment
+and Service names. Site A uses `vmagent-a1` and `vmagent-a2`. Site B uses
+`vmagent-b1` on `app-b1` and `vmagent-b2` on `app-b2`.
 
 ## Values and Secrets
 
