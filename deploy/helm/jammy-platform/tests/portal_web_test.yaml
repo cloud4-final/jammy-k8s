@@ -47,3 +47,13 @@ tests:
             operator: Exists
             effect: NoExecute
             tolerationSeconds: 30
+  - it: uses zero-unavailable rolling update strategy
+    documentIndex: 0
+    asserts:
+      - equal:
+          path: spec.strategy
+          value:
+            type: RollingUpdate
+            rollingUpdate:
+              maxSurge: 1
+              maxUnavailable: 0
