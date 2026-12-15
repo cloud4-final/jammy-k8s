@@ -97,17 +97,21 @@ kubectl label node cp-main app-main cp-a1 app-a1 cp-a2 app-a2 jammy.io/host-
 ## 3. CoreDNS 2복제본 유지 Runbook (내장 `Deployment/coredns` + `coredns-autoscaler`)
 
 k3s 내장 `Deployment/coredns` 하나만 유지한 채 `deploy/coredns` 차트(`cluster-proportional-autoscaler`)를 설치해 `replicas: 2`를 지속적으로 유지한다.
-내장 `coredns`는 이미 `topologySpreadConstraints` (`kubernetes.io/hostname`, `DoNotSchedule`)가 적용되어 있으므로, `replicas: 2`가 유지되면 항상 **서로 다른 물리 호스트 2곳에 1개씩** 배치된다.
+내장 `coredns`는 `topologySpreadConstraints` (`kubernetes.io/hostname` `DoNotSchedule`, `topology.kubernetes.io/zone` `ScheduleAnyway`)가 기본 적용되어 있습니다. 따라서 현재 보장되는 기본 범위는 **서로 다른 Kubernetes 노드(VM) 2곳 분산**이며, 같은 물리 장비의 `cp-*`와 `app-*` VM도 서로 다른 노드로 계산됩니다. 물리 본체(`jammy-main`, `jammy-a1`, `jammy-a2`) 기준 분산까지 보장하려면 아래 사전 점검 단계에서 `topology.kubernetes.io/zone` 라벨을 먼저 부여합니다.
 k3s 설정 변경이나 재시작이 필요 없으며, k3s가 애드온 매니페스트를 재적용해 `replicas: 1`로 되돌려도 `coredns-autoscaler`(10초 주기)가 즉시 `2`로 복구한다.
 **중단 기준(Stop & Rollback Rule): 연속 DNS 프로브에서 조회 실패가 5초를 초과하면 즉시 원복한다.**
 
 > **사전 준비 참고:** `cp-main`에는 `helm`이 설치되어 있지 않을 수 있으므로 로컬/운영 머신(`kubeconfig` 연결)에서 실행한다.
 
-### a. 사전 점검
+### a. 사전 점검 및 물리 서버 `zone` 라벨 부여
 
 ```sh
 helm version
 kubectl -n kube-system get deploy/coredns svc/kube-dns endpoints/kube-dns -o wide
+# 물리 서버 단위 분산을 위해 zone 라벨 부여 (k3s 재시작 시에도 유지됨)
+kubectl label node cp-main app-main topology.kubernetes.io/zone=main --overwrite
+kubectl label node cp-a1 app-a1 topology.kubernetes.io/zone=a1 --overwrite
+kubectl label node cp-a2 app-a2 topology.kubernetes.io/zone=a2 --overwrite
 ```
 
 ### b. 연속 DNS 프로브 시작 (UDP·TCP 기대 IP `10.43.0.1` 검증)
