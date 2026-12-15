@@ -13,16 +13,26 @@ tests:
           path: spec.template.spec.topologySpreadConstraints[0]
           value:
             maxSkew: 1
+            topologyKey: jammy.io/host
+            whenUnsatisfiable: ScheduleAnyway
+            nodeTaintsPolicy: Honor
+            matchLabelKeys: [pod-template-hash]
+            labelSelector:
+              matchLabels:
+                app.kubernetes.io/name: nats-exporter
+      - equal:
+          path: spec.template.spec.topologySpreadConstraints[1]
+          value:
+            maxSkew: 1
             topologyKey: kubernetes.io/hostname
-            whenUnsatisfiable: DoNotSchedule
-            minDomains: 2
+            whenUnsatisfiable: ScheduleAnyway
             nodeTaintsPolicy: Honor
             matchLabelKeys: [pod-template-hash]
             labelSelector:
               matchLabels:
                 app.kubernetes.io/name: nats-exporter
 
-  - it: preserves the existing Site B scheduler constraint
+  - it: spreads Site B replacement replicas independently of the previous ReplicaSet
     values:
       - ../values-site-b.yaml
     asserts:
@@ -30,8 +40,21 @@ tests:
           path: spec.template.spec.topologySpreadConstraints[0]
           value:
             maxSkew: 1
+            topologyKey: jammy.io/host
+            whenUnsatisfiable: ScheduleAnyway
+            nodeTaintsPolicy: Honor
+            matchLabelKeys: [pod-template-hash]
+            labelSelector:
+              matchLabels:
+                app.kubernetes.io/name: nats-exporter
+      - equal:
+          path: spec.template.spec.topologySpreadConstraints[1]
+          value:
+            maxSkew: 1
             topologyKey: kubernetes.io/hostname
-            whenUnsatisfiable: DoNotSchedule
+            whenUnsatisfiable: ScheduleAnyway
+            nodeTaintsPolicy: Honor
+            matchLabelKeys: [pod-template-hash]
             labelSelector:
               matchLabels:
                 app.kubernetes.io/name: nats-exporter

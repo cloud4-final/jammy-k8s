@@ -30,6 +30,7 @@ garageExporter:
 
 postgresExporter:
   dsnSecretName: pg-mon-prod
+  spreadPerRevision: true
 
 alloyOtlp:
   enabled: true

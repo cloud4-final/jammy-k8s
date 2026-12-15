@@ -36,8 +36,24 @@ spec:
                       - {{ .Values.nodes.a2 | quote }}
       topologySpreadConstraints:
         - maxSkew: 1
+          topologyKey: jammy.io/host
+          whenUnsatisfiable: ScheduleAnyway
+          {{- if .Values.postgresExporter.spreadPerRevision }}
+          nodeTaintsPolicy: Honor
+          matchLabelKeys:
+            - pod-template-hash
+          {{- end }}
+          labelSelector:
+            matchLabels:
+              app.kubernetes.io/name: postgres-exporter
+        - maxSkew: 1
           topologyKey: kubernetes.io/hostname
-          whenUnsatisfiable: DoNotSchedule
+          whenUnsatisfiable: ScheduleAnyway
+          {{- if .Values.postgresExporter.spreadPerRevision }}
+          nodeTaintsPolicy: Honor
+          matchLabelKeys:
+            - pod-template-hash
+          {{- end }}
           labelSelector:
             matchLabels:
               app.kubernetes.io/name: postgres-exporter
