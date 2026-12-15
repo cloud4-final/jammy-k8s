@@ -469,7 +469,7 @@ spec:
       {{- if $app.spread }}
       topologySpreadConstraints:
         - maxSkew: 1
-          topologyKey: kubernetes.io/hostname
+          topologyKey: {{ default "kubernetes.io/hostname" $app.spreadTopologyKey }}
           {{- if eq (default "ScheduleAnyway" $app.spreadWhenUnsatisfiable) "DoNotSchedule" }}
           whenUnsatisfiable: DoNotSchedule
           matchLabelKeys:

@@ -45,7 +45,7 @@ spec:
       {{- $when := default "ScheduleAnyway" $portal.spreadWhenUnsatisfiable }}
       topologySpreadConstraints:
         - maxSkew: 1
-          topologyKey: kubernetes.io/hostname
+          topologyKey: {{ default "kubernetes.io/hostname" $portal.spreadTopologyKey }}
           whenUnsatisfiable: {{ $when }}
           {{- if eq $when "DoNotSchedule" }}
           matchLabelKeys:

@@ -271,7 +271,7 @@
       "properties": {
         "enabled": {"type": "boolean"},
         "replicas": {"type": "integer", "minimum": 0},
-        "spread": {"type": "boolean"}, "spreadWhenUnsatisfiable": {"enum": ["ScheduleAnyway", "DoNotSchedule"]}, "spreadNodeTaintsPolicy": {"enum": ["Honor", "Ignore"]},
+        "spread": {"type": "boolean"}, "spreadTopologyKey": {"type": "string", "minLength": 1}, "spreadWhenUnsatisfiable": {"enum": ["ScheduleAnyway", "DoNotSchedule"]}, "spreadNodeTaintsPolicy": {"enum": ["Honor", "Ignore"]},
         "priorityClassName": {"type": "string", "enum": ["", "jammy-control", "jammy-data"]},
         "resources": {"type": "object"},
         "nodeSelector": {"type": "object", "additionalProperties": {"type": "string"}},
