@@ -18,6 +18,9 @@ vm:
   dedupMinScrapeInterval: 30s
 
 vmagent:
+  names:
+    a1: vmagent-a1
+    a2: vmagent-a2
   image: victoriametrics/vmagent:v1.157.0
   diskBuffer: 3Gi
   maxDiskUsagePerURL: 1GB
