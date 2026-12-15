@@ -111,6 +111,21 @@ data:
             target_label: target
           - target_label: site
             replacement: {{ .Values.site | quote }}
+      {{- if .Values.nodeExporter.enabled }}
+      - job_name: node_k8s
+        scrape_interval: 15s
+        kubernetes_sd_configs: [{role: node}]
+        relabel_configs:
+          - source_labels: [__meta_kubernetes_node_address_InternalIP]
+            target_label: __address__
+            replacement: "${1}:{{ .Values.nodeExporter.port }}"
+          - source_labels: [__meta_kubernetes_node_name]
+            target_label: node
+          - source_labels: [__meta_kubernetes_node_name]
+            target_label: target
+          - target_label: site
+            replacement: {{ .Values.site | quote }}
+      {{- end }}
       {{- if .Values.dataVmExporter.targets }}
       - job_name: node_datavm
         scrape_interval: 15s
