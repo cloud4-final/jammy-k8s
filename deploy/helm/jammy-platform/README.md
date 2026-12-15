@@ -214,9 +214,18 @@ Expected diff (only `ingest-a1` receives `INGEST_REPLAY_KEYS_FILE`, the `replay-
 ```
 
 2. Apply `replayKeysSecret: jammy-replay-signing` to `ingest.instances[0]` (`a1`) only and run `helm upgrade`.
-3. Wait for `deploy/jammy-platform-ingest-a1` to become `Ready` and confirm sustained HTTP `202` responses on `ingest-a1` while `ingest-a2` continues serving uninterrupted.
-4. Apply `replayKeysSecret: jammy-replay-signing` to `ingest.instances[1]` (`a2`), run `helm upgrade`, and wait for `deploy/jammy-platform-ingest-a2` to become `Ready` with sustained `202` responses.
+3. Wait for `deploy/jammy-platform-ingest-a1` to become `Ready` and verify the mount without printing any secret contents:
+
+```sh
+kubectl -n jammy get deploy/jammy-platform-ingest-a1 -o jsonpath='{.spec.template.spec.volumes[?(@.name=="replay-keys")].secret.secretName}{"\n"}'
+kubectl -n jammy exec deploy/jammy-platform-ingest-a1 -- test -s /var/run/jammy/replay/keys.json
+```
+
+Confirm sustained HTTP `202` responses on `ingest-a1` (for example via ingest access logs or `jammy_ingest_http_requests_total` / `202` status metrics) while `ingest-a2` continues serving uninterrupted.
+4. Apply `replayKeysSecret: jammy-replay-signing` to `ingest.instances[1]` (`a2`), run `helm upgrade`, wait for `deploy/jammy-platform-ingest-a2` to become `Ready`, and run the same mount check and sustained `202` check on `ingest-a2`.
 5. Optionally, once both instances are verified, move `replayKeysSecret: jammy-replay-signing` to the common `ingest.replayKeysSecret` field and remove the per-instance overrides (no Pod restart occurs because the rendered manifests are identical).
+
+**Rollback**: Remove `replayKeysSecret` from the affected instance entry (`a1` or `a2`) in the values file and run `helm upgrade` to return that instance to the unmounted state without affecting the other instance.
 
 ## Install or render
 
