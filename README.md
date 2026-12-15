@@ -70,7 +70,7 @@ Helm `v4.3.2`와 `jq`가 필요합니다. 저장소 루트에서 bash 또는 zsh
 
 ### jammy-platform (Site A)
 
-Site A의 NetworkPolicy 두 개와 Garage CA는 `~/jammy-handover-secrets/site-A-platform-resources-values.yaml`(mode 600, 커밋 금지)에 보관합니다. 배포는 이 파일을 그대로 사용합니다. live 객체를 바꿨거나 파일이 없으면 아래 명령으로 다시 만듭니다. 객체가 있는 클러스터에서만 만들 수 있으므로 새 클러스터에서는 보관한 파일을 사용합니다.
+Site A의 NetworkPolicy 두 개와 Garage CA는 `~/jammy-handover-secrets/site-A-platform-resources-values.yaml`(mode 600, 커밋 금지)에 보관합니다. 배포는 이 파일을 그대로 사용합니다. DB 주소를 바꾸거나 DB가 승격되는 경우에 대비해, `processorEgress`의 5432 허용 대상은 `DATABASE_URL`의 모든 호스트(`db-main`, `db-a1`, `db-a2`)와 같아야 합니다. `archiverEgress`에는 DR 때 `global.archive.store: aws`로 전환할 수 있도록 사설 대역을 제외한 공인 IP 443 규칙이 있습니다(2026-12-15, revision 30). live 객체를 바꿨거나 파일이 없으면 아래 명령으로 다시 만듭니다. 객체가 있는 클러스터에서만 만들 수 있으므로 새 클러스터에서는 보관한 파일을 사용합니다.
 
 ```sh
 export KUBECONFIG=~/.kube/jammy-site-a.yaml

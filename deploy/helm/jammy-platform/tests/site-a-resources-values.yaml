@@ -10,6 +10,12 @@ siteAResources:
           - ipBlock: {cidr: 192.0.2.10/32}
         ports:
           - {port: 443, protocol: TCP}
+      - to:
+          - ipBlock:
+              cidr: 0.0.0.0/0
+              except: [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 100.64.0.0/10]
+        ports:
+          - {port: 443, protocol: TCP}
   processorEgress:
     podSelector:
       matchLabels: {jammy.io/service: processor-go}
@@ -17,5 +23,7 @@ siteAResources:
     egress:
       - to:
           - ipBlock: {cidr: 192.0.2.20/32}
+          - ipBlock: {cidr: 192.0.2.21/32}
+          - ipBlock: {cidr: 192.0.2.22/32}
         ports:
           - {port: 5432, protocol: TCP}
