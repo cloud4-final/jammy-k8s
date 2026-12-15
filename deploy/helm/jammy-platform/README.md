@@ -72,7 +72,12 @@ By default (`archiver.instances: []`), the chart runs a single `archiver` Deploy
 
 ## Archiver on AWS S3 with Roles Anywhere
 
-`archiver.aws.rolesAnywhere` takes the same keys as `dispatcher.aws.rolesAnywhere`. When enabled, the chart renders a `<release>-archiver-aws` ConfigMap with the `credential_process` profile, mounts it and the certificate Secret, sets `AWS_CONFIG_FILE` and `AWS_PROFILE`, and drops the static `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY` references. It requires `global.archive.store: aws` and does not support `archiver.secondary`. The archiver image bundles `aws_signing_helper`, so `image` may stay empty. `deploy/helm/site-values/site-b.yaml` has a disabled Site B DR block with the steps to turn it on.
+`archiver.aws.rolesAnywhere` takes the same keys as `dispatcher.aws.rolesAnywhere`. When enabled, the chart mounts the credential process configuration and certificate Secret, sets `AWS_CONFIG_FILE` and `AWS_PROFILE`, and uses the SDK credential chain for the AWS client. Use an archiver image that bundles `aws_signing_helper`.
+
+- **AWS as the primary store:** set `global.archive.store: aws`. `deploy/helm/site-values/site-b.yaml` contains the disabled Site B DR example.
+- **Garage primary with an AWS copy:** enable `archiver.secondary`, set its region, bucket, and IAM-approved prefix, and use the Go archiver. Set the primary Garage endpoint and Secret in `global.s3`. The chart supplies the Garage keys only to the primary client through `S3_PRIMARY_*` and keeps the existing Garage CA. Leave the secondary endpoint and static credential Secret empty. Set `archiver.aws.rolesAnywhere.certSecretName` to the dedicated archiver certificate Secret.
+
+The current secondary uploader copies new Parquet objects. Manifests, seal files, and backfill require an additional copy procedure for settlement recovery. Test secondary backlog permissions and alert on backlog age and capacity before enabling dual write. A full or unwritable backlog can stop primary flushes.
 
 ### Replayer lease credentials
 
@@ -90,15 +95,24 @@ Secret must already contain both access keys. Enabling dual write exposes those
 keys to the archiver as `S3_PRIMARY_ACCESS_KEY_ID` and
 `S3_PRIMARY_SECRET_ACCESS_KEY`.
 
-Create a dedicated Kubernetes Secret in the release namespace if using AWS
-environment credentials. Store `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY`
-in that Secret and include `AWS_SESSION_TOKEN` for temporary credentials. The
-Secret name must differ from the primary S3 Secret. For another SDK provider
-such as web identity or Roles Anywhere, omit `existingSecret`. The chart does
-not mount the token files, `credential_process` configuration, or helper binary
-that these providers need.
+For [Roles Anywhere](#archiver-on-aws-s3-with-roles-anywhere), enable
+`archiver.aws.rolesAnywhere.enabled` and set `archiver.aws.rolesAnywhere.certSecretName`
+to an archiver certificate Secret separate from the dispatcher's Secret.
+Leave `archiver.secondary.existingSecret` and `archiver.secondary.endpoint`
+empty. The chart mounts the `credential_process` configuration and certificate
+Secret. Use a Go archiver image that bundles `aws_signing_helper`. Set
+`archiver.secondary.prefix` to the IAM-approved object prefix in the private
+Site A overrides.
 
-Add the following site override to the release's existing values arguments.
+For AWS environment credentials, create a dedicated Kubernetes Secret in the
+release namespace and set `archiver.secondary.existingSecret` to its name.
+Store `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY` in that Secret and include
+`AWS_SESSION_TOKEN` for temporary credentials. Use a different Secret from the
+primary S3 Secret. For SDK providers such as web identity, omit
+`archiver.secondary.existingSecret` and configure the provider's integration
+separately.
+
+The following site override shows the AWS environment credentials option.
 
 ```yaml
 archiver:
@@ -109,8 +123,9 @@ archiver:
     existingSecret: archiver-secondary-aws
 ```
 
-Leave `endpoint` empty for the AWS regional endpoint and `prefix` empty to
-inherit `global.s3.prefix`. Defaults are `forcePathStyle: false`,
+Leave `endpoint` empty for the AWS regional endpoint. An empty `prefix`
+inherits `global.s3.prefix`. Use that default only if the AWS role grants
+access to the inherited prefix. Defaults are `forcePathStyle: false`,
 `storageClass: STANDARD`, `stream: archive-secondary-<site>`,
 `maxBytes: 1GiB`, `cacheBytes: 256MiB`, and `concurrency: 2`. Set
 `cacheBytes: 0` to read objects from primary storage for every secondary upload. Review the
