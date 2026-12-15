@@ -38,6 +38,9 @@ spec:
       {{- with $portal.nodeSelector }}
       nodeSelector: {{ toYaml . | nindent 8 }}
       {{- end }}
+      {{- $tolerations := concat (default list $portal.tolerations) (include "jammy.nodeLossTolerations" . | fromYamlArray) }}
+      tolerations:
+        {{- toYaml $tolerations | nindent 8 }}
       {{- if and $portal.spread (gt (int $portal.replicas) 1) }}
       {{- $when := default "ScheduleAnyway" $portal.spreadWhenUnsatisfiable }}
       topologySpreadConstraints:

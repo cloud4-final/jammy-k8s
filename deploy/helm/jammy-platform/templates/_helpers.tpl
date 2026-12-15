@@ -35,6 +35,17 @@ capabilities:
   drop: [ALL]
 {{- end -}}
 
+{{- define "jammy.nodeLossTolerations" -}}
+- key: node.kubernetes.io/not-ready
+  operator: Exists
+  effect: NoExecute
+  tolerationSeconds: 30
+- key: node.kubernetes.io/unreachable
+  operator: Exists
+  effect: NoExecute
+  tolerationSeconds: 30
+{{- end -}}
+
 {{- define "jammy.podSettings" -}}
 {{- with .serviceAccount }}
 serviceAccountName: {{ . | quote }}
@@ -389,7 +400,7 @@ credential_process = {{ .helperPath }} credential-process --certificate {{ .cert
   {{- $_ := set $env "LEADER_ELECTION" "kubernetes" }}
   {{- $_ := set $env "LEADER_ELECTION_LEASE" (include "jammy.name" .) }}
 {{- end }}
-{{- $tolerations := concat (default list $app.tolerations) (list (dict "key" "node.kubernetes.io/not-ready" "operator" "Exists" "effect" "NoExecute" "tolerationSeconds" 30) (dict "key" "node.kubernetes.io/unreachable" "operator" "Exists" "effect" "NoExecute" "tolerationSeconds" 30)) -}}
+{{- $tolerations := concat (default list $app.tolerations) (include "jammy.nodeLossTolerations" . | fromYamlArray) -}}
 {{- $priorityClass := "" -}}
 {{- if has $svc (list "instruction-api" "dispatcher") }}
   {{- $priorityClass = "jammy-control" }}

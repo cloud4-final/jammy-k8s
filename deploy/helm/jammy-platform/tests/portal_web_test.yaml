@@ -30,3 +30,20 @@ tests:
       - equal:
           path: spec.template.spec.containers[0].readinessProbe.httpGet.path
           value: /healthz
+  - it: tolerates node not-ready and unreachable for 30s
+    documentIndex: 0
+    asserts:
+      - contains:
+          path: spec.template.spec.tolerations
+          content:
+            key: node.kubernetes.io/not-ready
+            operator: Exists
+            effect: NoExecute
+            tolerationSeconds: 30
+      - contains:
+          path: spec.template.spec.tolerations
+          content:
+            key: node.kubernetes.io/unreachable
+            operator: Exists
+            effect: NoExecute
+            tolerationSeconds: 30
