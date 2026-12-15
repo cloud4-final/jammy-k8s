@@ -9,7 +9,8 @@ tests:
           value:
             maxSkew: 1
             topologyKey: jammy.io/host
-            whenUnsatisfiable: ScheduleAnyway
+            whenUnsatisfiable: DoNotSchedule
+            nodeTaintsPolicy: Honor
             labelSelector:
               matchLabels:
                 app.kubernetes.io/name: postgres-exporter
@@ -18,7 +19,8 @@ tests:
           value:
             maxSkew: 1
             topologyKey: kubernetes.io/hostname
-            whenUnsatisfiable: ScheduleAnyway
+            whenUnsatisfiable: DoNotSchedule
+            nodeTaintsPolicy: Honor
             labelSelector:
               matchLabels:
                 app.kubernetes.io/name: postgres-exporter
@@ -32,7 +34,7 @@ tests:
           value:
             maxSkew: 1
             topologyKey: jammy.io/host
-            whenUnsatisfiable: ScheduleAnyway
+            whenUnsatisfiable: DoNotSchedule
             nodeTaintsPolicy: Honor
             matchLabelKeys: [pod-template-hash]
             labelSelector:
@@ -43,7 +45,7 @@ tests:
           value:
             maxSkew: 1
             topologyKey: kubernetes.io/hostname
-            whenUnsatisfiable: ScheduleAnyway
+            whenUnsatisfiable: DoNotSchedule
             nodeTaintsPolicy: Honor
             matchLabelKeys: [pod-template-hash]
             labelSelector:
@@ -59,7 +61,7 @@ tests:
           value:
             maxSkew: 1
             topologyKey: jammy.io/host
-            whenUnsatisfiable: ScheduleAnyway
+            whenUnsatisfiable: DoNotSchedule
             nodeTaintsPolicy: Honor
             matchLabelKeys: [pod-template-hash]
             labelSelector:
@@ -70,7 +72,7 @@ tests:
           value:
             maxSkew: 1
             topologyKey: kubernetes.io/hostname
-            whenUnsatisfiable: ScheduleAnyway
+            whenUnsatisfiable: DoNotSchedule
             nodeTaintsPolicy: Honor
             matchLabelKeys: [pod-template-hash]
             labelSelector:

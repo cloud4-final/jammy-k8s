@@ -37,9 +37,9 @@ spec:
       topologySpreadConstraints:
         - maxSkew: 1
           topologyKey: jammy.io/host
-          whenUnsatisfiable: ScheduleAnyway
-          {{- if .Values.natsExporter.spreadPerRevision }}
+          whenUnsatisfiable: DoNotSchedule
           nodeTaintsPolicy: Honor
+          {{- if .Values.natsExporter.spreadPerRevision }}
           matchLabelKeys:
             - pod-template-hash
           {{- end }}
@@ -48,9 +48,9 @@ spec:
               app.kubernetes.io/name: nats-exporter
         - maxSkew: 1
           topologyKey: kubernetes.io/hostname
-          whenUnsatisfiable: ScheduleAnyway
-          {{- if .Values.natsExporter.spreadPerRevision }}
+          whenUnsatisfiable: DoNotSchedule
           nodeTaintsPolicy: Honor
+          {{- if .Values.natsExporter.spreadPerRevision }}
           matchLabelKeys:
             - pod-template-hash
           {{- end }}
