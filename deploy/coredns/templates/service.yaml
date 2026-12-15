@@ -1,20 +1,22 @@
+{{- if .Values.service.enabled }}
 apiVersion: v1
 kind: Service
 metadata:
-  name: kube-dns
-  namespace: kube-system
+  name: {{ .Values.service.name }}
+  namespace: {{ .Release.Namespace }}
+  {{- with .Values.service.annotations }}
   annotations:
-    prometheus.io/port: "9153"
-    prometheus.io/scrape: "true"
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
   labels:
     k8s-app: kube-dns
     kubernetes.io/cluster-service: "true"
     kubernetes.io/name: CoreDNS
-    jammy.io/managed-by: flux
+    {{- include "coredns.labels" . | nindent 4 }}
 spec:
-  clusterIP: 10.43.0.10
+  clusterIP: {{ .Values.service.clusterIP }}
   clusterIPs:
-    - 10.43.0.10
+    - {{ .Values.service.clusterIP }}
   internalTrafficPolicy: Cluster
   ipFamilies:
     - IPv4
@@ -36,3 +38,4 @@ spec:
     k8s-app: kube-dns
   sessionAffinity: None
   type: ClusterIP
+{{- end }}

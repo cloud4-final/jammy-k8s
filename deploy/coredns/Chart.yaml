@@ -1,0 +1,6 @@
+apiVersion: v2
+name: coredns
+description: Cluster DNS (CoreDNS) chart for k3s HA sites
+type: application
+version: 0.1.0
+appVersion: "1.14.7"

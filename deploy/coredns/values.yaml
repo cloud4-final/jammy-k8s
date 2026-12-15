@@ -1,0 +1,63 @@
+site: jammy-a
+nameOverride: ""
+
+replicas: 3
+revisionHistoryLimit: 3
+
+image:
+  repository: rancher/mirrored-coredns-coredns
+  tag: "1.14.7"
+  pullPolicy: IfNotPresent
+
+priorityClassName: system-cluster-critical
+
+serviceAccount:
+  create: true
+  name: coredns
+
+rbac:
+  create: true
+
+configMap:
+  enabled: true
+  name: coredns
+  customConfigMapName: coredns-custom
+  corefile: |
+    .:53 {
+        errors
+        health
+        ready
+        kubernetes cluster.local in-addr.arpa ip6.arpa {
+          pods insecure
+          fallthrough in-addr.arpa ip6.arpa
+        }
+        prometheus :9153
+        cache 30
+        loop
+        reload
+        loadbalance
+        import /etc/coredns/custom/*.override
+        forward . /etc/resolv.conf
+    }
+    import /etc/coredns/custom/*.server
+
+service:
+  enabled: true
+  name: kube-dns
+  clusterIP: 10.43.0.10
+  annotations:
+    prometheus.io/port: "9153"
+    prometheus.io/scrape: "true"
+
+pdb:
+  enabled: true
+  maxUnavailable: 1
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 70Mi
+  limits:
+    memory: 170Mi
+
+tolerationSeconds: 30

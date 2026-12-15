@@ -1,0 +1,57 @@
+suite: coredns rbac
+templates:
+  - rbac.yaml
+release:
+  name: coredns
+  namespace: kube-system
+tests:
+  - it: renders ClusterRole and ClusterRoleBinding system:coredns with live rules
+    asserts:
+      - hasDocuments:
+          count: 2
+      - isKind:
+          of: ClusterRole
+        documentIndex: 0
+      - equal:
+          path: metadata.name
+          value: system:coredns
+        documentIndex: 0
+      - equal:
+          path: rules[0].resources
+          value:
+            - endpoints
+            - services
+            - pods
+            - namespaces
+        documentIndex: 0
+      - equal:
+          path: rules[1].apiGroups
+          value:
+            - discovery.k8s.io
+        documentIndex: 0
+      - equal:
+          path: rules[1].resources
+          value:
+            - endpointslices
+        documentIndex: 0
+      - isKind:
+          of: ClusterRoleBinding
+        documentIndex: 1
+      - equal:
+          path: roleRef.name
+          value: system:coredns
+        documentIndex: 1
+      - equal:
+          path: subjects[0]
+          value:
+            kind: ServiceAccount
+            name: coredns
+            namespace: kube-system
+        documentIndex: 1
+
+  - it: omits RBAC resources when rbac.create is false
+    set:
+      rbac.create: false
+    asserts:
+      - hasDocuments:
+          count: 0

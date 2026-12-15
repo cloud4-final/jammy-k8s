@@ -1,15 +1,15 @@
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: coredns
-  namespace: kube-system
+  name: {{ include "coredns.deploymentName" . }}
+  namespace: {{ .Release.Namespace }}
   labels:
     k8s-app: kube-dns
     kubernetes.io/name: CoreDNS
-    jammy.io/managed-by: flux
+    {{- include "coredns.labels" . | nindent 4 }}
 spec:
-  replicas: 3
-  revisionHistoryLimit: 3
+  replicas: {{ .Values.replicas }}
+  revisionHistoryLimit: {{ .Values.revisionHistoryLimit }}
   selector:
     matchLabels:
       k8s-app: kube-dns
@@ -22,10 +22,10 @@ spec:
     metadata:
       labels:
         k8s-app: kube-dns
-        jammy.io/managed-by: flux
+        {{- include "coredns.labels" . | nindent 8 }}
     spec:
-      serviceAccountName: coredns
-      priorityClassName: system-cluster-critical
+      serviceAccountName: {{ .Values.serviceAccount.name }}
+      priorityClassName: {{ .Values.priorityClassName }}
       dnsPolicy: Default
       restartPolicy: Always
       terminationGracePeriodSeconds: 30
@@ -40,28 +40,32 @@ spec:
         - key: node.kubernetes.io/not-ready
           operator: Exists
           effect: NoExecute
-          tolerationSeconds: 30
+          tolerationSeconds: {{ .Values.tolerationSeconds }}
         - key: node.kubernetes.io/unreachable
           operator: Exists
           effect: NoExecute
-          tolerationSeconds: 30
+          tolerationSeconds: {{ .Values.tolerationSeconds }}
       topologySpreadConstraints:
         - maxSkew: 1
           topologyKey: jammy.io/host
           whenUnsatisfiable: ScheduleAnyway
+          matchLabelKeys:
+            - pod-template-hash
           labelSelector:
             matchLabels:
               k8s-app: kube-dns
         - maxSkew: 1
           topologyKey: kubernetes.io/hostname
           whenUnsatisfiable: ScheduleAnyway
+          matchLabelKeys:
+            - pod-template-hash
           labelSelector:
             matchLabels:
               k8s-app: kube-dns
       containers:
         - name: coredns
-          image: rancher/mirrored-coredns-coredns:1.14.7
-          imagePullPolicy: IfNotPresent
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
           args:
             - -conf
             - /etc/coredns/Corefile
@@ -95,11 +99,7 @@ spec:
             timeoutSeconds: 1
             failureThreshold: 3
           resources:
-            requests:
-              cpu: 100m
-              memory: 70Mi
-            limits:
-              memory: 170Mi
+            {{- toYaml .Values.resources | nindent 12 }}
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true
@@ -119,12 +119,12 @@ spec:
         - name: config-volume
           configMap:
             defaultMode: 420
-            name: coredns
+            name: {{ .Values.configMap.name }}
             items:
               - key: Corefile
                 path: Corefile
         - name: custom-config-volume
           configMap:
             defaultMode: 420
-            name: coredns-custom
+            name: {{ .Values.configMap.customConfigMapName }}
             optional: true
