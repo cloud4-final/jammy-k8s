@@ -5,9 +5,30 @@ It never deletes from raw-b; see the replayer README in jammy-application.
 */ -}}
 {{- with .Values.replayer }}
 {{- if .enabled }}
-{{- include "jammy.validateSecretEnv" (dict "service" "replayer" "env" .env) }}
+{{- $env := deepCopy .env }}
+{{- $image := .image }}
+{{- $roles := .aws.rolesAnywhere }}
+{{- if $roles.enabled }}
+  {{- range $key := list "AWS_ACCESS_KEY_ID" "AWS_SECRET_ACCESS_KEY" "AWS_SESSION_TOKEN" "AWS_PROFILE" "AWS_DEFAULT_PROFILE" "AWS_CONFIG_FILE" "AWS_SHARED_CREDENTIALS_FILE" "AWS_ROLE_ARN" "AWS_WEB_IDENTITY_TOKEN_FILE" "AWS_CONTAINER_CREDENTIALS_RELATIVE_URI" "AWS_CONTAINER_CREDENTIALS_FULL_URI" "AWS_EC2_METADATA_DISABLED" }}
+    {{- if hasKey $env $key }}
+      {{- fail (printf "replayer.env.%s conflicts with Roles Anywhere" $key) }}
+    {{- end }}
+  {{- end }}
+  {{- with $env.AWS_REGION }}
+    {{- if ne (toString .) $roles.region }}
+      {{- fail "replayer.env.AWS_REGION must match replayer.aws.rolesAnywhere.region" }}
+    {{- end }}
+  {{- end }}
+  {{- $_ := set $env "AWS_REGION" $roles.region }}
+  {{- $_ := set $env "AWS_PROFILE" $roles.profile }}
+  {{- $_ := set $env "AWS_CONFIG_FILE" (printf "%s/config" $roles.configMountPath) }}
+  {{- $_ := set $env "AWS_SHARED_CREDENTIALS_FILE" "/dev/null" }}
+  {{- $_ := set $env "AWS_EC2_METADATA_DISABLED" "true" }}
+  {{- $image = $roles.image }}
+{{- end }}
+{{- include "jammy.validateSecretEnv" (dict "service" "replayer" "env" $env) }}
 {{- range $key := list "REPLAY_TARGETS" "REPLAY_LEASE_HOLDER" "LEASE_TABLE" "AWS_REGION" }}
-{{- $_ := required (printf "replayer.env.%s is required" $key) (index $.Values.replayer.env $key) }}
+{{- $_ := required (printf "replayer.env.%s is required" $key) (index $env $key) }}
 {{- end }}
 {{- $global := $.Values.global }}
 apiVersion: batch/v1
@@ -20,11 +41,11 @@ spec:
   activeDeadlineSeconds: {{ .activeDeadlineSeconds }}
   template:
     spec:
-      {{- include "jammy.podSettings" (dict "root" $ "app" . "nodeSelector" .nodeSelector) | nindent 6 }}
+      {{- include "jammy.podSettings" (dict "root" $ "app" . "nodeSelector" .nodeSelector "awsRolesAnywhere" $roles.enabled) | nindent 6 }}
       restartPolicy: Never
       containers:
         - name: replayer
-          image: {{ include "jammy.image" (dict "root" $ "image" "replayer-go" "override" .image) | quote }}
+          image: {{ include "jammy.image" (dict "root" $ "image" "replayer-go" "override" $image) | quote }}
           securityContext:
             {{- include "jammy.security" $ | nindent 12 }}
           resources:
@@ -38,18 +59,24 @@ spec:
             {{- if $global.nats.existingSecret }}
             - {name: NATS_CREDS_FILE, value: /var/run/jammy/nats/credentials}
             {{- end }}
-            {{- range $key, $value := .env }}
+            {{- range $key, $value := $env }}
             - name: {{ $key }}
               value: {{ $value | toString | quote }}
             {{- end }}
             {{- with $global.nats.urlSecretKey }}
             {{- include "jammy.secretEnv" (dict "envKey" "NATS_URL" "key" . "global" $global) | nindent 12 }}
             {{- end }}
+            {{- if not $roles.enabled }}
             {{- range list "AWS_ACCESS_KEY_ID" "AWS_SECRET_ACCESS_KEY" }}
             {{- include "jammy.secretEnv" (dict "key" . "global" $global "optional" true) | nindent 12 }}
             {{- end }}
+            {{- end }}
           volumeMounts:
             - {name: replay-keys, mountPath: /var/run/jammy/replay, readOnly: true}
+            {{- if $roles.enabled }}
+            - {name: replayer-aws-config, mountPath: {{ $roles.configMountPath | quote }}, readOnly: true}
+            - {name: replayer-aws-cert, mountPath: {{ $roles.certMountPath | quote }}, readOnly: true}
+            {{- end }}
             {{- if $global.nats.existingSecret }}
             - {name: nats, mountPath: /var/run/jammy/nats, readOnly: true}
             {{- end }}
@@ -59,6 +86,20 @@ spec:
             secretName: {{ required "replayer.keysSecret is required" .keysSecret | quote }}
             items:
               - {key: REPLAY_HMAC_KEYS, path: keys.json}
+        {{- if $roles.enabled }}
+        - name: replayer-aws-config
+          configMap:
+            name: {{ include "jammy.name" (dict "root" $ "component" "replayer-aws") }}
+            items:
+              - {key: config, path: config}
+        - name: replayer-aws-cert
+          secret:
+            secretName: {{ $roles.certSecretName | quote }}
+            defaultMode: 0440
+            items:
+              - {key: tls.crt, path: tls.crt}
+              - {key: tls.key, path: tls.key}
+        {{- end }}
         {{- if $global.nats.existingSecret }}
         - name: nats
           secret:

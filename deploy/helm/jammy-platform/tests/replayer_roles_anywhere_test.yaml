@@ -1,0 +1,82 @@
+suite: replayer Roles Anywhere
+templates:
+  - job-replayer.yaml
+  - aws-config.yaml
+values:
+  - ../values-mvp.yaml
+  - site-values.yaml
+  - replayer-roles-anywhere-values.yaml
+release:
+  namespace: jammy
+tests:
+  - it: uses the dedicated lease credentials and preserves HMAC and NATS
+    template: job-replayer.yaml
+    set:
+      global.nats.existingSecret: jammy-nats-test
+      global.nats.urlSecretKey: NATS_URL
+    asserts:
+      - equal: {path: metadata.namespace, value: jammy}
+      - equal: {path: spec.template.spec.nodeSelector, value: {kubernetes.io/hostname: app-b2}}
+      - equal: {path: spec.template.spec.securityContext.fsGroup, value: 65532}
+      - equal:
+          path: spec.template.spec.containers[0].image
+          value: ghcr.io/example/replayer-go@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+      - contains:
+          path: spec.template.spec.volumes
+          content:
+            name: replayer-aws-cert
+            secret:
+              secretName: jammy-replayer-b-cert
+              defaultMode: 288
+              items:
+                - {key: tls.crt, path: tls.crt}
+                - {key: tls.key, path: tls.key}
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: AWS_CONFIG_FILE, value: /etc/jammy/aws/config}
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: AWS_SHARED_CREDENTIALS_FILE, value: /dev/null}
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: AWS_EC2_METADATA_DISABLED, value: "true"}
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          any: true
+          content: {name: AWS_ACCESS_KEY_ID}
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          any: true
+          content: {name: AWS_SECRET_ACCESS_KEY}
+      - contains:
+          path: spec.template.spec.containers[0].volumeMounts
+          content: {name: replay-keys, mountPath: /var/run/jammy/replay, readOnly: true}
+      - contains:
+          path: spec.template.spec.containers[0].volumeMounts
+          content: {name: nats, mountPath: /var/run/jammy/nats, readOnly: true}
+  - it: supplies the Job's profile through a dedicated ConfigMap
+    template: aws-config.yaml
+    asserts:
+      - equal: {path: metadata.name, value: RELEASE-NAME-replayer-aws}
+      - matchRegex:
+          path: data.config
+          pattern: 'credential_process = /usr/local/bin/aws_signing_helper credential-process --certificate /etc/jammy/aws-cert/tls\.crt --private-key /etc/jammy/aws-cert/tls\.key .*role/example-replayer'
+  - it: omits both Job and ConfigMap if the replayer is disabled
+    set:
+      replayer.enabled: false
+    asserts:
+      - hasDocuments: {count: 0}
+  - it: rejects a conflicting AWS profile
+    template: job-replayer.yaml
+    set:
+      replayer.env.AWS_PROFILE: dispatcher
+    asserts:
+      - failedTemplate:
+          errorMessage: replayer.env.AWS_PROFILE conflicts with Roles Anywhere
+  - it: rejects a mismatched DynamoDB region
+    template: job-replayer.yaml
+    set:
+      replayer.env.AWS_REGION: us-east-1
+    asserts:
+      - failedTemplate:
+          errorMessage: replayer.env.AWS_REGION must match replayer.aws.rolesAnywhere.region

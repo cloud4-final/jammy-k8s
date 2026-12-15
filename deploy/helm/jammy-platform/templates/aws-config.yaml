@@ -1,4 +1,4 @@
-{{- range $svc := list "dispatcher" "archiver" }}
+{{- range $svc := list "dispatcher" "archiver" "replayer" }}
 {{- $app := index $.Values $svc }}
 {{- $roles := default dict (get (default dict $app.aws) "rolesAnywhere") }}
 {{- if and $app.enabled $roles.enabled }}
