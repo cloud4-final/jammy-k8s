@@ -152,7 +152,7 @@ Open `http://127.0.0.1:8080` and sign in with an account from `DASHBOARD_USERS`.
 
 Both `ingest-a1` and `ingest-a2` use `strategy: Recreate`. Setting `ingest.replayKeysSecret` rolls both Pods at the same time and interrupts intake. Roll out `jammy-replay-signing` one instance at a time:
 
-1. Verify with `helm template` and `diff -u` that only `ingest-a1` changes when `replayKeysSecret` is set on the `a1` entry alone:
+1. Verify with `helm template` and `diff -u` that only `ingest-a1` changes when `replayKeysSecret` is set on the `a1` entry alone. Helm replaces the whole `ingest.instances` list, so the snippet repeats every field of the two entries in `site-a.yaml` and adds only `replayKeysSecret`:
 
 ```sh
 diff -u \
@@ -170,15 +170,19 @@ ingest:
   instances:
     - name: a1
       stream: raw-a1
-      natsUrlSecretKey: NATS_URL_A1
       replayKeysSecret: jammy-replay-signing
-      nodeSelector: {jammy.io/ingest-instance: a1}
-      service: {type: NodePort, nodePort: 31801}
+      preferredNodeSelector:
+        jammy.io/ingest-instance: a1
+      service:
+        type: NodePort
+        nodePort: 31801
     - name: a2
       stream: raw-a2
-      natsUrlSecretKey: NATS_URL_A2
-      nodeSelector: {jammy.io/ingest-instance: a2}
-      service: {type: NodePort, nodePort: 31802}
+      preferredNodeSelector:
+        jammy.io/ingest-instance: a2
+      service:
+        type: NodePort
+        nodePort: 31802
 EOF
 ) \
     --set siteAResources.enabled=false \
