@@ -98,12 +98,23 @@ tests:
       - equal:
           path: spec.template.spec.containers[0].livenessProbe.httpGet.path
           value: /health
-  - it: mounts own ConfigMap and optional coredns-custom
+  - it: mounts own Corefile, k3s NodeHosts and optional coredns-custom
     template: deployment.yaml
     asserts:
       - equal:
-          path: spec.template.spec.volumes[0].configMap.name
-          value: coredns-ha
+          path: spec.template.spec.volumes[0].projected.sources
+          value:
+            - configMap:
+                name: coredns-ha
+                items:
+                  - key: Corefile
+                    path: Corefile
+            - configMap:
+                name: coredns
+                optional: true
+                items:
+                  - key: NodeHosts
+                    path: NodeHosts
       - equal:
           path: spec.template.spec.volumes[1].configMap
           value:
@@ -119,7 +130,7 @@ tests:
           path: spec.selector.matchLabels
           value:
             app.kubernetes.io/name: coredns-ha
-  - it: renders Corefile with hosts and custom imports and static NodeHosts
+  - it: renders Corefile with hosts and custom imports without its own NodeHosts
     template: configmap.yaml
     asserts:
       - matchRegex:
@@ -131,9 +142,8 @@ tests:
       - matchRegex:
           path: data.Corefile
           pattern: "import /etc/coredns/custom/\\*.server"
-      - matchRegex:
+      - notExists:
           path: data.NodeHosts
-          pattern: "10.11.30.2 app-a2"
   - it: uses its own ClusterRole and ServiceAccount names
     template: rbac.yaml
     documentSelector:

@@ -117,13 +117,19 @@ spec:
               readOnly: true
       volumes:
         - name: config-volume
-          configMap:
-            name: {{ include "coredns.name" . }}
-            items:
-              - key: Corefile
-                path: Corefile
-              - key: NodeHosts
-                path: NodeHosts
+          projected:
+            sources:
+              - configMap:
+                  name: {{ include "coredns.name" . }}
+                  items:
+                    - key: Corefile
+                      path: Corefile
+              - configMap:
+                  name: {{ .Values.nodeHostsConfigMap }}
+                  optional: true
+                  items:
+                    - key: NodeHosts
+                      path: NodeHosts
         - name: custom-config-volume
           configMap:
             name: {{ .Values.customConfigMap }}

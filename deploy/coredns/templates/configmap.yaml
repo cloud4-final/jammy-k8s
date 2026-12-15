@@ -29,7 +29,3 @@ data:
         forward . /etc/resolv.conf
     }
     import /etc/coredns/custom/*.server
-  NodeHosts: |
-    {{- range .Values.nodeHosts }}
-    {{ .ip }} {{ .name }}
-    {{- end }}
