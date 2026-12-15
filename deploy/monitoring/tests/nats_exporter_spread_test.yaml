@@ -13,17 +13,6 @@ tests:
           path: spec.template.spec.topologySpreadConstraints[0]
           value:
             maxSkew: 1
-            topologyKey: jammy.io/host
-            whenUnsatisfiable: DoNotSchedule
-            nodeTaintsPolicy: Honor
-            matchLabelKeys: [pod-template-hash]
-            labelSelector:
-              matchLabels:
-                app.kubernetes.io/name: nats-exporter
-      - equal:
-          path: spec.template.spec.topologySpreadConstraints[1]
-          value:
-            maxSkew: 1
             topologyKey: kubernetes.io/hostname
             whenUnsatisfiable: DoNotSchedule
             nodeTaintsPolicy: Honor
@@ -38,17 +27,6 @@ tests:
     asserts:
       - equal:
           path: spec.template.spec.topologySpreadConstraints[0]
-          value:
-            maxSkew: 1
-            topologyKey: jammy.io/host
-            whenUnsatisfiable: DoNotSchedule
-            nodeTaintsPolicy: Honor
-            matchLabelKeys: [pod-template-hash]
-            labelSelector:
-              matchLabels:
-                app.kubernetes.io/name: nats-exporter
-      - equal:
-          path: spec.template.spec.topologySpreadConstraints[1]
           value:
             maxSkew: 1
             topologyKey: kubernetes.io/hostname
