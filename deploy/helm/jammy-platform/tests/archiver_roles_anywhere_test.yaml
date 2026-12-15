@@ -133,8 +133,8 @@ tests:
       global.archive.store: garage
     asserts:
       - failedTemplate:
-          errorMessage: archiver.aws.rolesAnywhere requires global.archive.store aws
-  - it: rejects a secondary copy with Roles Anywhere
+          errorMessage: archiver.aws.rolesAnywhere requires global.archive.store aws or archiver.secondary.enabled
+  - it: rejects a secondary copy with Roles Anywhere when AWS is the primary store
     template: deployment-archiver.yaml
     set:
       archiver.secondary.enabled: true
@@ -142,7 +142,7 @@ tests:
       archiver.secondary.bucket: example
     asserts:
       - failedTemplate:
-          errorMessage: archiver.aws.rolesAnywhere does not support archiver.secondary
+          errorMessage: archiver Roles Anywhere with dual write requires Garage as the primary store
   - it: rejects a second credential provider in the archiver
     template: deployment-archiver.yaml
     set:
