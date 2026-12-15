@@ -210,7 +210,7 @@ EOF
 Expected diff (only `ingest-a1` receives `INGEST_REPLAY_KEYS_FILE`, the `replay-keys` `volumeMount`, and the `replay-keys` `volume`):
 
 ```diff
-@@ -1489,6 +1489,8 @@
+@@ -1542,6 +1542,8 @@
                value: "1800MiB"
              - name: HTTP_PORT
                value: "8080"
@@ -219,8 +219,8 @@ Expected diff (only `ingest-a1` receives `INGEST_REPLAY_KEYS_FILE`, the `replay-
              - name: INGEST_STREAM
                value: "raw-a1"
              - name: JS_DISCARD
-@@ -1520,9 +1522,15 @@
-                   key: NATS_URL_A1
+@@ -1573,9 +1575,15 @@
+                   key: NATS_URL
            volumeMounts:
              - {name: tmp, mountPath: /tmp}
 +            - {name: replay-keys, mountPath: /var/run/jammy/replay, readOnly: true}
