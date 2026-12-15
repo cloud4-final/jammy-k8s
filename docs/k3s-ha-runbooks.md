@@ -108,6 +108,8 @@ k3s 설정 변경이나 재시작이 필요 없으며, k3s가 애드온 매니�
 ```sh
 helm version
 kubectl -n kube-system get deploy/coredns svc/kube-dns endpoints/kube-dns -o wide
+# 기존 zone 라벨 값을 먼저 기록한다 (--overwrite가 덮어쓰므로 롤백 시 이 값으로 복원)
+kubectl get nodes -L topology.kubernetes.io/zone
 # 물리 서버 단위 분산을 위해 zone 라벨 부여 (k3s 재시작 시에도 유지됨)
 kubectl label node cp-main app-main topology.kubernetes.io/zone=main --overwrite
 kubectl label node cp-a1 app-a1 topology.kubernetes.io/zone=a1 --overwrite
@@ -174,3 +176,12 @@ helm uninstall coredns-autoscaler -n kube-system --ignore-not-found --wait
 kubectl -n kube-system scale deploy/coredns --replicas=1
 kubectl -n kube-system get endpoints kube-dns
 ```
+
+zone 라벨 롤백 (사전 점검에서 기록한 기존 zone 값이 전부 비어 있었던 경우):
+
+```sh
+kubectl label node cp-main app-main cp-a1 app-a1 cp-a2 app-a2 topology.kubernetes.io/zone-
+kubectl get nodes -L topology.kubernetes.io/zone
+```
+
+기록한 기존 값이 있던 노드는 `-` 대신 `kubectl label node <node> topology.kubernetes.io/zone=<old> --overwrite`로 복원한다. 확인 명령의 `ZONE` 열이 사전 점검 기록과 같아야 한다.
