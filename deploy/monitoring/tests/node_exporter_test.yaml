@@ -89,7 +89,20 @@ tests:
       - matchRegex:
           path: data["scrape.yml"]
           pattern: 'replacement: "\$\{1\}:9100"'
-  - it: renders the DaemonSet for Site A but not Site B
+  - it: renders the DaemonSet for Site A with a memory limit and GOMEMLIMIT
+    template: node-exporter.yaml
+    values:
+      - ../values-site-a.yaml
+    asserts:
+      - hasDocuments:
+          count: 1
+      - equal:
+          path: spec.template.spec.containers[0].resources.limits.memory
+          value: 64Mi
+      - equal:
+          path: spec.template.spec.containers[0].env[0].value
+          value: 48MiB
+  - it: does not render the DaemonSet for Site B
     template: node-exporter.yaml
     values:
       - ../values-site-b.yaml

@@ -50,6 +50,9 @@ spec:
             - --collector.filesystem.mount-points-exclude={{ .Values.nodeExporter.filesystemExclude }}
             - --collector.vmstat.fields={{ .Values.nodeExporter.vmstatFields }}
             - --collector.netstat.fields={{ .Values.nodeExporter.netstatFields }}
+          env:
+            - name: GOMEMLIMIT
+              value: 48MiB
           ports:
             - name: metrics
               containerPort: {{ .Values.nodeExporter.port }}
