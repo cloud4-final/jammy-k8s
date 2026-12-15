@@ -596,3 +596,13 @@ tests:
       - matchRegex:
           path: data["scrape.yml"]
           pattern: 'target: "airflow-b1"'
+
+  - it: scrapes at 15s globally to match the 30s dedup window
+    template: configmap-scrape.yaml
+    asserts:
+      - matchRegex:
+          path: data["scrape.yml"]
+          pattern: 'global:\n\s+scrape_interval: 15s\n'
+      - notMatchRegex:
+          path: data["scrape.yml"]
+          pattern: 'scrape_interval: 5s'
