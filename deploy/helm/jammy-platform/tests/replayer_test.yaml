@@ -61,6 +61,14 @@ tests:
       - contains:
           path: spec.template.spec.containers[0].env
           content: {name: REPLAY_KEYS_FILE, value: /var/run/jammy/replay/keys.json}
+  - it: pins the recovery Job image independently of the release tag
+    set:
+      replayer.enabled: true
+      replayer.image: ghcr.io/cloud4-final/jammy-application/replayer-go@sha256:0000000000000000000000000000000000000000000000000000000000000002
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].image
+          value: ghcr.io/cloud4-final/jammy-application/replayer-go@sha256:0000000000000000000000000000000000000000000000000000000000000002
   - it: passes the targets, lease, NATS and optional AWS credentials
     set:
       replayer.enabled: true

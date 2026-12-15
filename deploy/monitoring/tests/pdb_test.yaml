@@ -1,0 +1,105 @@
+suite: exporter pod disruption budgets
+templates:
+  - pdb.yaml
+  - nats-exporter.yaml
+  - postgres-exporter.yaml
+release:
+  name: monitoring
+  namespace: monitoring
+tests:
+  - it: renders two PodDisruptionBudgets with maxUnavailable 1 for both exporters
+    template: pdb.yaml
+    asserts:
+      - hasDocuments:
+          count: 2
+      - isKind:
+          of: PodDisruptionBudget
+      - isAPIVersion:
+          of: policy/v1
+      - equal:
+          path: metadata.namespace
+          value: monitoring
+      - equal:
+          path: spec.maxUnavailable
+          value: 1
+      - notExists:
+          path: spec.minAvailable
+
+  - it: matches the nats-exporter and postgres-exporter Deployment selector labels
+    asserts:
+      - equal:
+          path: spec.selector.matchLabels
+          value:
+            app.kubernetes.io/name: nats-exporter
+        template: nats-exporter.yaml
+      - equal:
+          path: spec.selector.matchLabels
+          value:
+            app.kubernetes.io/name: nats-exporter
+        template: pdb.yaml
+        documentSelector:
+          path: metadata.name
+          value: nats-exporter
+      - equal:
+          path: spec.selector.matchLabels
+          value:
+            app.kubernetes.io/name: postgres-exporter
+        template: postgres-exporter.yaml
+      - equal:
+          path: spec.selector.matchLabels
+          value:
+            app.kubernetes.io/name: postgres-exporter
+        template: pdb.yaml
+        documentSelector:
+          path: metadata.name
+          value: postgres-exporter
+
+  - it: renders both PodDisruptionBudgets for Site A and Site B values
+    template: pdb.yaml
+    values:
+      - ../values-site-a.yaml
+    asserts:
+      - hasDocuments:
+          count: 2
+      - equal:
+          path: spec.maxUnavailable
+          value: 1
+      - equal:
+          path: spec.selector.matchLabels
+          value:
+            app.kubernetes.io/name: nats-exporter
+        documentSelector:
+          path: metadata.name
+          value: nats-exporter
+      - equal:
+          path: spec.selector.matchLabels
+          value:
+            app.kubernetes.io/name: postgres-exporter
+        documentSelector:
+          path: metadata.name
+          value: postgres-exporter
+
+  - it: renders both PodDisruptionBudgets for Site B values
+    template: pdb.yaml
+    values:
+      - ../values-site-b.yaml
+    asserts:
+      - hasDocuments:
+          count: 2
+      - equal:
+          path: spec.maxUnavailable
+          value: 1
+      - equal:
+          path: spec.selector.matchLabels
+          value:
+            app.kubernetes.io/name: nats-exporter
+        documentSelector:
+          path: metadata.name
+          value: nats-exporter
+      - equal:
+          path: spec.selector.matchLabels
+          value:
+            app.kubernetes.io/name: postgres-exporter
+        documentSelector:
+          path: metadata.name
+          value: postgres-exporter

@@ -18,6 +18,9 @@ vm:
   dedupMinScrapeInterval: 30s
 
 vmagent:
+  names:
+    a1: vmagent-a1
+    a2: vmagent-a2
   image: victoriametrics/vmagent:v1.157.0
   diskBuffer: 3Gi
   maxDiskUsagePerURL: 1GB
@@ -28,6 +31,7 @@ ksm:
 natsExporter:
   image: natsio/prometheus-nats-exporter:0.20.3
   limits: {cpu: 250m, memory: 128Mi}
+  spreadPerRevision: false
   targets:
     - {name: js-main, port: 7777, url: http://js-main.example.invalid:8222}
     - {name: js-a1, port: 7778, url: http://js-a1.example.invalid:8222}
@@ -36,12 +40,25 @@ natsExporter:
 postgresExporter:
   image: quay.io/prometheuscommunity/postgres-exporter:v0.21.1
   limits: {cpu: 250m, memory: 256Mi}
+  spreadPerRevision: false
   dsnSecretName: pg-mon
   dsnSecretKey: DATA_SOURCE_NAME
   primaryNode: ""
   replicaTargets: []
   customQueries:
     enabled: false
+
+nodeExporter:
+  enabled: false
+  image: quay.io/prometheus/node-exporter:v1.7.0
+  port: 9100
+  collectors: [cpu, stat, softnet, netdev, pressure, schedstat, diskstats, meminfo, vmstat, netstat, tcpstat, conntrack, filesystem, loadavg]
+  netdevExclude: '^(lo|veth.*|cni.*|flannel.*)$'
+  filesystemExclude: '^/(dev|proc|run|sys|var/lib/kubelet|var/lib/rancher)($|/)'
+  vmstatFields: '^(oom_kill|pgpg|pswp|pg.*fault|pgscan_direct.*|pgsteal_direct.*|allocstall.*|pgscan_kswapd.*|pgsteal_kswapd.*).*'
+  netstatFields: '^(.*_(InErrors|InErrs)|Ip_Forwarding|Ip(6|Ext)_(InOctets|OutOctets)|Icmp6?_(InMsgs|OutMsgs)|TcpExt_(Listen.*|Syncookies.*|TCPSynRetrans|TCPTimeouts|TCPBacklogDrop|TCPRcvQDrop)|Tcp_(ActiveOpens|InSegs|OutSegs|OutRsts|PassiveOpens|RetransSegs|CurrEstab)|Udp6?_(InDatagrams|OutDatagrams|NoPorts|RcvbufErrors|SndbufErrors))$'
+  requests: {cpu: 10m, memory: 32Mi}
+  limits: {memory: 64Mi}
 
 dataVmExporter:
   targets: []
@@ -61,6 +78,11 @@ alloyLogs:
   endpoint: http://jammy-main.example.invalid:9428/insert/loki/api/v1/push
   journald:
     enabled: true
+  memoryLimit: 128Mi
+  selfMetrics:
+    enabled: false
+    scrapeInterval: 30s
+    keepRegex: 'loki_.*|alloy_build_info|alloy_resources_.*|up|scrape_samples_scraped'
 
 # OTLP gRPC trace relay in the alloy-logs DaemonSet (needs alloyLogs.enabled).
 # Apps send to alloy-otlp.<namespace>.svc:4317; alloy forwards traces only to Tempo.
@@ -73,3 +95,7 @@ federate:
 
 obs:
   metricsURL: ""
+
+fluxScrape:
+  enabled: false
+  namespace: flux-system

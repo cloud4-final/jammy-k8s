@@ -1,0 +1,111 @@
+suite: node exporter on k8s nodes
+templates:
+  - node-exporter.yaml
+  - configmap-scrape.yaml
+release:
+  name: monitoring
+  namespace: monitoring
+tests:
+  - it: renders nothing with default values
+    template: node-exporter.yaml
+    asserts:
+      - hasDocuments:
+          count: 0
+  - it: omits the node_k8s scrape job with default values
+    template: configmap-scrape.yaml
+    asserts:
+      - notMatchRegex:
+          path: data["scrape.yml"]
+          pattern: 'job_name: node_k8s'
+  - it: runs unprivileged and read-only when enabled
+    template: node-exporter.yaml
+    set:
+      nodeExporter.enabled: true
+    asserts:
+      - hasDocuments:
+          count: 1
+      - equal:
+          path: spec.template.spec.hostNetwork
+          value: true
+      - equal:
+          path: spec.template.spec.hostPID
+          value: false
+      - equal:
+          path: spec.template.spec.securityContext.runAsNonRoot
+          value: true
+      - equal:
+          path: spec.template.spec.containers[0].securityContext.readOnlyRootFilesystem
+          value: true
+      - equal:
+          path: spec.template.spec.containers[0].securityContext.capabilities.drop
+          value: ["ALL"]
+      - notExists:
+          path: spec.template.spec.containers[0].securityContext.privileged
+      - notExists:
+          path: spec.template.spec.containers[0].resources.limits.cpu
+      - equal:
+          path: spec.template.spec.volumes[0].hostPath.path
+          value: /proc
+      - equal:
+          path: spec.template.spec.containers[0].volumeMounts[0].readOnly
+          value: true
+      - equal:
+          path: spec.template.spec.containers[0].volumeMounts[1].readOnly
+          value: true
+      - equal:
+          path: spec.template.spec.containers[0].volumeMounts[2].readOnly
+          value: true
+  - it: enables only the planned collectors and excludes pod devices
+    template: node-exporter.yaml
+    set:
+      nodeExporter.enabled: true
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].args
+          content: --collector.disable-defaults
+      - contains:
+          path: spec.template.spec.containers[0].args
+          content: --collector.tcpstat
+      - contains:
+          path: spec.template.spec.containers[0].args
+          content: --collector.softnet
+      - contains:
+          path: spec.template.spec.containers[0].args
+          content: '--collector.netdev.device-exclude=^(lo|veth.*|cni.*|flannel.*)$'
+      - contains:
+          path: spec.template.spec.containers[0].args
+          content: '--collector.filesystem.mount-points-exclude=^/(dev|proc|run|sys|var/lib/kubelet|var/lib/rancher)($|/)'
+      - contains:
+          path: spec.template.spec.containers[0].args
+          content: '--collector.vmstat.fields=^(oom_kill|pgpg|pswp|pg.*fault|pgscan_direct.*|pgsteal_direct.*|allocstall.*|pgscan_kswapd.*|pgsteal_kswapd.*).*'
+  - it: adds the node_k8s scrape job for Site A
+    template: configmap-scrape.yaml
+    values:
+      - ../values-site-a.yaml
+    asserts:
+      - matchRegex:
+          path: data["scrape.yml"]
+          pattern: 'job_name: node_k8s\n\s+scrape_interval: 15s\n\s+kubernetes_sd_configs: \[\{role: node\}\]'
+      - matchRegex:
+          path: data["scrape.yml"]
+          pattern: 'replacement: "\$\{1\}:9100"'
+  - it: renders the DaemonSet for Site A with a memory limit and GOMEMLIMIT
+    template: node-exporter.yaml
+    values:
+      - ../values-site-a.yaml
+    asserts:
+      - hasDocuments:
+          count: 1
+      - equal:
+          path: spec.template.spec.containers[0].resources.limits.memory
+          value: 64Mi
+      - equal:
+          path: spec.template.spec.containers[0].env[0].value
+          value: 48MiB
+  - it: does not render the DaemonSet for Site B
+    template: node-exporter.yaml
+    values:
+      - ../values-site-b.yaml
+    asserts:
+      - hasDocuments:
+          count: 0

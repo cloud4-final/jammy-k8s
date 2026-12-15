@@ -1,4 +1,5 @@
 {{- $obs := .Values.obs | default dict -}}
+{{- $fluxScrape := .Values.fluxScrape | default dict -}}
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -10,7 +11,7 @@ metadata:
 data:
   scrape.yml: |
     global:
-      scrape_interval: 5s
+      scrape_interval: 15s
     scrape_configs:
       - job_name: jammy
         honor_labels: true
@@ -67,10 +68,10 @@ data:
         static_configs:
           - targets: ["vm:8428"]
             labels: {site: {{ .Values.site | quote }}, target: vm}
-          - targets: ["vmagent-a1:8429"]
-            labels: {site: {{ .Values.site | quote }}, target: vmagent-a1}
-          - targets: ["vmagent-a2:8429"]
-            labels: {site: {{ .Values.site | quote }}, target: vmagent-a2}
+          - targets: [{{ printf "%s:8429" .Values.vmagent.names.a1 | quote }}]
+            labels: {site: {{ .Values.site | quote }}, target: {{ .Values.vmagent.names.a1 }}}
+          - targets: [{{ printf "%s:8429" .Values.vmagent.names.a2 | quote }}]
+            labels: {site: {{ .Values.site | quote }}, target: {{ .Values.vmagent.names.a2 }}}
       - job_name: kube-state-metrics
         honor_labels: true
         scrape_interval: 15s
@@ -110,6 +111,21 @@ data:
             target_label: target
           - target_label: site
             replacement: {{ .Values.site | quote }}
+      {{- if .Values.nodeExporter.enabled }}
+      - job_name: node_k8s
+        scrape_interval: 15s
+        kubernetes_sd_configs: [{role: node}]
+        relabel_configs:
+          - source_labels: [__meta_kubernetes_node_address_InternalIP]
+            target_label: __address__
+            replacement: "${1}:{{ .Values.nodeExporter.port }}"
+          - source_labels: [__meta_kubernetes_node_name]
+            target_label: node
+          - source_labels: [__meta_kubernetes_node_name]
+            target_label: target
+          - target_label: site
+            replacement: {{ .Values.site | quote }}
+      {{- end }}
       {{- if .Values.dataVmExporter.targets }}
       - job_name: node_datavm
         scrape_interval: 15s
@@ -159,4 +175,30 @@ data:
               site: {{ $.Values.site | quote }}
               target: {{ .name | quote }}
           {{- end }}
+      {{- end }}
+      {{- if $fluxScrape.enabled }}
+      - job_name: flux
+        scrape_interval: 15s
+        kubernetes_sd_configs:
+          - role: pod
+            namespaces: {names: [{{ $fluxScrape.namespace | default "flux-system" }}]}
+        relabel_configs:
+          - source_labels: [__meta_kubernetes_pod_container_port_name]
+            regex: http-prom
+            action: keep
+          - source_labels: [__meta_kubernetes_pod_container_port_number]
+            regex: "8080"
+            action: keep
+          - source_labels: [__meta_kubernetes_pod_name]
+            target_label: pod
+          - source_labels: [__meta_kubernetes_pod_node_name]
+            target_label: node
+          - source_labels: [__meta_kubernetes_pod_label_app]
+            target_label: controller
+          - source_labels: [__meta_kubernetes_namespace]
+            target_label: namespace
+          - source_labels: [__meta_kubernetes_pod_label_app]
+            target_label: target
+          - target_label: site
+            replacement: {{ .Values.site | quote }}
       {{- end }}

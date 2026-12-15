@@ -124,7 +124,10 @@ credential_process = {{ .helperPath }} credential-process --certificate {{ .cert
 {{- $capabilities := include "jammy.serviceCapabilities" $svc | fromJson -}}
 {{- $pipeline := $capabilities.pipeline -}}
 {{- $jetstream := and $pipeline (eq $global.pipelineMode "jetstream") -}}
-{{- $database := or $capabilities.database (and $pipeline (not $jetstream)) -}}
+{{- /* Ingest reads the site lease from the database only when its lease gate is on. instances[].env overrides ingest.env per instance. */ -}}
+{{- $mergedEnv := mergeOverwrite (deepCopy $app.env) (default dict .instanceEnv) -}}
+{{- $leaseGate := and (eq $svc "ingest") (eq (toString $mergedEnv.INGEST_LEASE_GATE) "true") -}}
+{{- $database := or $capabilities.database (and $pipeline (not $jetstream)) $leaseGate -}}
 {{- $s3 := $capabilities.s3 -}}
 {{- $archiveAws := and (eq $svc "archiver") (eq (toString $global.archive.store) "aws") -}}
 {{- $secondary := $root.Values.archiver.secondary -}}
@@ -147,6 +150,11 @@ credential_process = {{ .helperPath }} credential-process --certificate {{ .cert
 {{- end }}
 {{- $awsRolesAnywhere := default false $roles.enabled -}}
 {{- $imageOverride := "" -}}
+{{- $ingestReplayKeysSecret := "" -}}
+{{- if eq $svc "ingest" -}}
+  {{- $imageOverride = default "" $app.image -}}
+  {{- $ingestReplayKeysSecret = default "" $app.replayKeysSecret -}}
+{{- end -}}
 {{- $apiHA := and (eq $svc "instruction-api") (gt (int $app.replicas) 1) -}}
 {{- $image := $svc -}}
 {{- if $pipeline }}
@@ -154,7 +162,7 @@ credential_process = {{ .helperPath }} credential-process --certificate {{ .cert
 {{- end }}
 {{- $httpPort := include "jammy.httpPort" . -}}
 {{- $adminPort := include "jammy.adminPort" . -}}
-{{- $env := deepCopy $app.env -}}
+{{- $env := deepCopy $mergedEnv -}}
 {{- if $awsRolesAnywhere -}}
   {{- range $key := list "AWS_ACCESS_KEY_ID" "AWS_SECRET_ACCESS_KEY" "AWS_SESSION_TOKEN" "AWS_ROLE_ARN" "AWS_WEB_IDENTITY_TOKEN_FILE" "AWS_CONTAINER_CREDENTIALS_RELATIVE_URI" "AWS_CONTAINER_CREDENTIALS_FULL_URI" -}}
     {{- if hasKey $env $key -}}
@@ -315,6 +323,9 @@ credential_process = {{ .helperPath }} credential-process --certificate {{ .cert
 {{- end }}
 {{- if $hmac }}
   {{- $_ := set $env "HMAC_KEYS_FILE" "/var/run/jammy/hmac/keys.json" }}
+{{- end }}
+{{- if $ingestReplayKeysSecret }}
+  {{- $_ := set $env "INGEST_REPLAY_KEYS_FILE" "/var/run/jammy/replay/keys.json" }}
 {{- end }}
 {{- if $dashboard }}
   {{- if not (index $root.Values "instruction-api").enabled }}
@@ -567,6 +578,9 @@ spec:
             {{- if $hmac }}
             - {name: hmac, mountPath: /var/run/jammy/hmac, readOnly: true}
             {{- end }}
+            {{- if $ingestReplayKeysSecret }}
+            - {name: replay-keys, mountPath: /var/run/jammy/replay, readOnly: true}
+            {{- end }}
             {{- if $dashboard }}
             - {name: dashboard, mountPath: /var/run/jammy/dashboard, readOnly: true}
             {{- end }}
@@ -593,6 +607,13 @@ spec:
             secretName: {{ required (printf "global.existingSecret is required for %s" $svc) $global.existingSecret | quote }}
             items:
               - {key: HMAC_KEYS, path: keys.json}
+        {{- end }}
+        {{- if $ingestReplayKeysSecret }}
+        - name: replay-keys
+          secret:
+            secretName: {{ $ingestReplayKeysSecret | quote }}
+            items:
+              - {key: REPLAY_HMAC_KEYS, path: keys.json}
         {{- end }}
         {{- if $dashboard }}
         - name: dashboard

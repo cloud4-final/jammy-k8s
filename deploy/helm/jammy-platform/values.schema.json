@@ -100,7 +100,7 @@
         {"properties": {"aws": {
           "type": "object",
           "additionalProperties": false,
-          "properties": {"rolesAnywhere": {"$ref": "#/definitions/dispatcherRolesAnywhere"}}
+          "properties": {"rolesAnywhere": {"$ref": "#/definitions/rolesAnywhereWithPinnedImage"}}
         }}}
       ]
     },
@@ -109,6 +109,8 @@
         {"$ref": "#/definitions/pipelineApp"},
         {
           "properties": {
+            "image": {"type": "string"},
+            "replayKeysSecret": {"type": "string"},
             "jetstream": {
               "type": "object",
               "properties": {
@@ -159,10 +161,33 @@
     "portal-publisher": {"$ref": "#/definitions/app"},
     "evt-relay": {"$ref": "#/definitions/app"},
     "migrate": {"$ref": "#/definitions/app"},
-    "replayer": {"$ref": "#/definitions/app"}
+    "replayer": {
+      "allOf": [
+        {"$ref": "#/definitions/app"},
+        {
+          "properties": {
+            "image": {"type": "string"},
+            "aws": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "rolesAnywhere": {
+                  "allOf": [{"$ref": "#/definitions/rolesAnywhereWithPinnedImage"}],
+                  "properties": {
+                    "helperPath": {"const": "/usr/local/bin/aws_signing_helper"},
+                    "configMountPath": {"const": "/etc/jammy/aws"},
+                    "certMountPath": {"const": "/etc/jammy/aws-cert"}
+                  }
+                }
+              }
+            }
+          }
+        }
+      ]
+    }
   },
   "definitions": {
-    "dispatcherRolesAnywhere": {
+    "rolesAnywhereWithPinnedImage": {
       "allOf": [{"$ref": "#/definitions/rolesAnywhere"}],
       "if": {"required": ["enabled"], "properties": {"enabled": {"const": true}}},
       "then": {"required": ["image"], "properties": {"image": {"minLength": 1}}}
@@ -277,6 +302,7 @@
         "stream": {"type": "string", "pattern": "^[^.,* >/[:space:]]+$"},
         "natsUrlSecretKey": {"type": "string", "minLength": 1},
         "nodeSelector": {"type": "object", "additionalProperties": {"type": "string"}},
+        "env": {"type": "object"},
         "service": {"$ref": "#/definitions/service"}
       }
     },

@@ -1,0 +1,20 @@
+replayer:
+  enabled: true
+  keysSecret: jammy-replay-signing
+  nodeSelector:
+    kubernetes.io/hostname: app-b2
+  env:
+    REPLAY_TARGETS: http://ingest-a1.test.invalid:31801
+    REPLAY_LEASE_HOLDER: A
+    LEASE_TABLE: jammy-lease
+    REPLAY_STREAM: test-batch-b
+    REPLAY_CONSUMER: replayer-smoke
+    REPLAY_RECEIPTS_BUCKET: replay-receipts-smoke
+  aws:
+    rolesAnywhere:
+      enabled: true
+      image: ghcr.io/example/replayer-go@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+      region: ap-northeast-2
+      trustAnchorArn: arn:aws:rolesanywhere:ap-northeast-2:000000000000:trust-anchor/example-anchor
+      profileArn: arn:aws:rolesanywhere:ap-northeast-2:000000000000:profile/example-profile
+      roleArn: arn:aws:iam::000000000000:role/example-replayer

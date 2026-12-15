@@ -6,7 +6,13 @@ nodes:
   a1: app-b1
   a2: app-b2
 
+vmagent:
+  names:
+    a1: vmagent-b1
+    a2: vmagent-b2
+
 natsExporter:
+  spreadPerRevision: true
   targets:
     - {name: js-b1, port: 7777, url: http://js-b1:8222}
 
@@ -22,10 +28,14 @@ vm:
 postgresExporter:
   dsnSecretName: pg-mon-b
   dsnSecretKey: DATA_SOURCE_NAME
+  spreadPerRevision: true
 
 alloyLogs:
-  enabled: false
+  enabled: true
 
-airflowExporter:
-  targets:
-    - {name: airflow-b1, address: airflow-b1-statsd.airflow-test.svc.cluster.local:9102}
+alloyOtlp:
+  enabled: true
+
+relays:
+  enabled: false
+  legacyLabels: false

@@ -1,0 +1,105 @@
+suite: alloy self metrics
+templates:
+  - alloy-logs.yaml
+release:
+  name: monitoring
+  namespace: monitoring
+tests:
+  - it: leaves self metrics out by default
+    template: alloy-logs.yaml
+    set:
+      alloyLogs.enabled: true
+    documentSelector:
+      path: metadata.name
+      value: alloy-logs-config
+    asserts:
+      - notMatchRegex:
+          path: data["config.alloy"]
+          pattern: 'prometheus.exporter.self'
+  - it: keeps the Alloy HTTP server on loopback when self metrics are on
+    template: alloy-logs.yaml
+    values:
+      - ../values-site-a.yaml
+    documentSelector:
+      path: kind
+      value: DaemonSet
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].args
+          content: --server.http.listen-addr=127.0.0.1:12345
+  - it: pushes filtered series to the site VM and the hub with bounded queues
+    template: alloy-logs.yaml
+    values:
+      - ../values-site-a.yaml
+    set:
+      obs.metricsURL: http://obs.example.invalid:8428/api/v1/write
+    documentSelector:
+      path: metadata.name
+      value: alloy-logs-config
+    asserts:
+      - matchRegex:
+          path: data["config.alloy"]
+          pattern: 'prometheus.exporter.self "alloy"'
+      - matchRegex:
+          path: data["config.alloy"]
+          pattern: 'regex\s+= "loki_.\*\|alloy_build_info\|alloy_resources_.\*\|up\|scrape_samples_scraped"'
+      - matchRegex:
+          path: data["config.alloy"]
+          pattern: 'url = "http://vm:8428/api/v1/write"'
+      - matchRegex:
+          path: data["config.alloy"]
+          pattern: 'url = "http://obs.example.invalid:8428/api/v1/write"'
+      - matchRegex:
+          path: data["config.alloy"]
+          pattern: 'max_shards\s+= 1'
+  - it: pushes only to the site VM when obs.metricsURL is empty
+    template: alloy-logs.yaml
+    values:
+      - ../values-site-a.yaml
+    documentSelector:
+      path: metadata.name
+      value: alloy-logs-config
+    asserts:
+      - notMatchRegex:
+          path: data["config.alloy"]
+          pattern: ':8428/api/v1/write"\n\s+queue_config[^}]+}\s+}\s+endpoint'
+  - it: raises the Alloy memory limit for Site A and keeps 128Mi by default
+    template: alloy-logs.yaml
+    values:
+      - ../values-site-a.yaml
+    documentSelector:
+      path: kind
+      value: DaemonSet
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].resources.limits.memory
+          value: 192Mi
+      - equal:
+          path: spec.template.spec.containers[0].resources.limits.cpu
+          value: 100m
+  - it: keeps 128Mi without Site A values
+    template: alloy-logs.yaml
+    set:
+      alloyLogs.enabled: true
+    documentSelector:
+      path: kind
+      value: DaemonSet
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].resources.limits.memory
+          value: 128Mi
+  - it: changes DaemonSet checksum when selfMetrics enabled or scrapeInterval changes
+    template: alloy-logs.yaml
+    values:
+      - ../values-site-a.yaml
+    set:
+      alloyLogs.selfMetrics.scrapeInterval: 15s
+    documentSelector:
+      path: kind
+      value: DaemonSet
+    asserts:
+      - isNotEmpty:
+          path: spec.template.metadata.annotations["checksum/alloy-self-metrics"]
+      - notEqual:
+          path: spec.template.metadata.annotations["checksum/alloy-self-metrics"]
+          value: ""

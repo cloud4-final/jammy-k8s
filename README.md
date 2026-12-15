@@ -70,7 +70,7 @@ Helm `v4.3.2`와 `jq`가 필요합니다. 저장소 루트에서 bash 또는 zsh
 
 ### jammy-platform (Site A)
 
-Site A의 NetworkPolicy 두 개와 Garage CA는 `~/jammy-handover-secrets/site-A-platform-resources-values.yaml`(mode 600, 커밋 금지)에 보관합니다. 배포는 이 파일을 그대로 사용합니다. live 객체를 바꿨거나 파일이 없으면 아래 명령으로 다시 만듭니다. 객체가 있는 클러스터에서만 만들 수 있으므로 새 클러스터에서는 보관한 파일을 사용합니다.
+Site A의 NetworkPolicy 두 개와 Garage CA는 `~/jammy-handover-secrets/site-A-platform-resources-values.yaml`(mode 600, 커밋 금지)에 보관합니다. 배포는 이 파일을 그대로 사용합니다. DB 주소를 바꾸거나 DB가 승격되는 경우에 대비해, `processorEgress`의 5432 허용 대상은 `DATABASE_URL`의 모든 호스트(`db-main`, `db-a1`, `db-a2`)와 같아야 합니다. `archiverEgress`에는 DR 때 `global.archive.store: aws`로 전환할 수 있도록 사설 대역을 제외한 공인 IP 443 규칙이 있습니다(2026-12-15, revision 30). live 객체를 바꿨거나 파일이 없으면 아래 명령으로 다시 만듭니다. 객체가 있는 클러스터에서만 만들 수 있으므로 새 클러스터에서는 보관한 파일을 사용합니다.
 
 ```sh
 export KUBECONFIG=~/.kube/jammy-site-a.yaml
@@ -194,18 +194,23 @@ kubectl -n jammy get deploy jammy-platform-dispatcher \
 
 ### jammy-platform (Site B)
 
-Site B의 `dispatcher`는 대기 상태(`0/0`)입니다.
+Site B의 `dispatcher`는 대기 상태(`0/0`)입니다. 기존 release를 업그레이드할 때는 현재 release의 values 전체에서 시작합니다. B의 dispatcher 이미지·인증서·AWS Roles Anywhere·SQS와 쓰기 차단 설정을 함께 유지하기 위해서입니다. `site-b.yaml`은 새 설치 기준으로 사용합니다.
 
 ```sh
 export KUBECONFIG=~/.kube/jammy-site-b.yaml
-LIVE=$(helm get values jammy-platform -n jammy -o json)
-IMAGE_TAG=$(jq -r '.global.image.tag' <<<"$LIVE")
-ARGS=(deploy/helm/jammy-platform -n jammy
-  -f deploy/helm/site-values/site-b.yaml
-  --set-string "global.image.tag=$IMAGE_TAG"
-  --set-string "dispatcher.env.PLANT_GATEWAY_URL=$(jq -r '.dispatcher.env.PLANT_GATEWAY_URL' <<<"$LIVE")")
-diff <(helm get manifest jammy-platform -n jammy) <(helm template jammy-platform "${ARGS[@]}")
-helm upgrade jammy-platform "${ARGS[@]}" --server-side=false --dry-run=server >/dev/null && echo OK
+umask 077
+LIVE_VALUES=$(mktemp)
+trap 'rm -f "$LIVE_VALUES"' EXIT
+helm get values jammy-platform -n jammy -o yaml > "$LIVE_VALUES"
+ARGS=(deploy/helm/jammy-platform -n jammy -f "$LIVE_VALUES")
+# 새 이미지를 올리는 배포라면 검토한 global.image.tag만 ARGS에 추가합니다.
+diff <(helm get manifest jammy-platform -n jammy) <(helm template jammy-platform "${ARGS[@]}" --is-upgrade)
+helm upgrade jammy-platform "${ARGS[@]}" --server-side=false --dry-run=server --hide-secret
+```
+
+검토된 항목만 바뀌고 dispatcher 대기 상태가 유지되는 것을 확인한 뒤 같은 셸에서 적용합니다.
+
+```sh
 helm upgrade jammy-platform "${ARGS[@]}" --server-side=false --timeout 10m
 ```
 

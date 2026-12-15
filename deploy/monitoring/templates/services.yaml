@@ -37,15 +37,15 @@ spec:
 apiVersion: v1
 kind: Service
 metadata:
-  name: vmagent-a1
+  name: {{ .Values.vmagent.names.a1 }}
   namespace: {{ .Release.Namespace }}
   labels:
-    app.kubernetes.io/name: vmagent-a1
+    app.kubernetes.io/name: {{ .Values.vmagent.names.a1 }}
     app.kubernetes.io/instance: {{ .Release.Name }}
 spec:
   type: ClusterIP
   selector:
-    app.kubernetes.io/name: vmagent-a1
+    app.kubernetes.io/name: {{ .Values.vmagent.names.a1 }}
   ports:
     - name: http
       port: 8429
@@ -55,15 +55,15 @@ spec:
 apiVersion: v1
 kind: Service
 metadata:
-  name: vmagent-a2
+  name: {{ .Values.vmagent.names.a2 }}
   namespace: {{ .Release.Namespace }}
   labels:
-    app.kubernetes.io/name: vmagent-a2
+    app.kubernetes.io/name: {{ .Values.vmagent.names.a2 }}
     app.kubernetes.io/instance: {{ .Release.Name }}
 spec:
   type: ClusterIP
   selector:
-    app.kubernetes.io/name: vmagent-a2
+    app.kubernetes.io/name: {{ .Values.vmagent.names.a2 }}
   ports:
     - name: http
       port: 8429

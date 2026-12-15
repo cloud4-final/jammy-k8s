@@ -38,8 +38,10 @@ unreachable tolerations.
 
 The scrape jobs keep the names `jammy`, `nats`, `postgres`, `vm`,
 `kube-state-metrics`, `kubelet`, and `cadvisor`. Pod discovery is scoped to
-`jammy`. The `vm` job targets `vm:8428`, `vmagent-a1:8429`, and
-`vmagent-a2:8429`.
+`jammy`. The `vm` job targets `vm:8428` and the two per-agent Services
+on port 8429. `vmagent.names.a1` and `vmagent.names.a2` set the Deployment
+and Service names. Site A uses `vmagent-a1` and `vmagent-a2`. Site B uses
+`vmagent-b1` on `app-b1` and `vmagent-b2` on `app-b2`.
 
 ## Values and Secrets
 
@@ -83,3 +85,17 @@ helm template monitoring deploy/monitoring -n monitoring \
 The helm-unittest suite checks the service and job names, image tags, PVC count,
 Secret references, affinity and spread rules, external labels, remote write
 URLs, optional NodePort, and the Alloy DaemonSet.
+
+## Node recovery re-spread
+
+`nats-exporter` and `postgres-exporter` use `ScheduleAnyway` topology spread so
+that when one app node goes down, the replacement pod schedules onto the
+surviving node instead of staying `Pending`. After the downed node returns to
+`Ready`, run a rollout restart to re-spread one replica per node and verify pod
+placement:
+
+```sh
+kubectl -n monitoring rollout restart deploy/nats-exporter deploy/postgres-exporter
+kubectl -n monitoring get pod -l app.kubernetes.io/name=nats-exporter -o wide
+kubectl -n monitoring get pod -l app.kubernetes.io/name=postgres-exporter -o wide
+```
