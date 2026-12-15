@@ -97,8 +97,9 @@ kubectl label node cp-main app-main cp-a1 app-a1 cp-a2 app-a2 jammy.io/host-
 ## 3. CoreDNS 2복제본 유지 Runbook (내장 `Deployment/coredns` + `coredns-autoscaler`)
 
 k3s 내장 `Deployment/coredns` 하나만 유지한 채 `deploy/coredns` 차트(`cluster-proportional-autoscaler`)를 설치해 `replicas: 2`를 지속적으로 유지한다.
-내장 `coredns`는 `topologySpreadConstraints` (`kubernetes.io/hostname` `DoNotSchedule`, `topology.kubernetes.io/zone` `ScheduleAnyway`)가 기본 적용되어 있습니다. 따라서 현재 보장되는 기본 범위는 **서로 다른 Kubernetes 노드(VM) 2곳 분산**이며, 같은 물리 장비의 `cp-*`와 `app-*` VM도 서로 다른 노드로 계산됩니다. 물리 본체(`jammy-main`, `jammy-a1`, `jammy-a2`) 기준 분산까지 보장하려면 아래 사전 점검 단계에서 `topology.kubernetes.io/zone` 라벨을 먼저 부여합니다.
-k3s 설정 변경이나 재시작이 필요 없으며, k3s가 애드온 매니페스트를 재적용해 `replicas: 1`로 되돌려도 `coredns-autoscaler`(10초 주기)가 즉시 `2`로 복구한다.
+내장 `coredns`의 `topologySpreadConstraints`는 `kubernetes.io/hostname` `DoNotSchedule`(노드 단위 강제)과 `topology.kubernetes.io/zone` `ScheduleAnyway`(물리 서버 단위 선호)다. 따라서 서로 다른 Kubernetes 노드(VM) 2곳 분산은 강제되지만, 서로 다른 물리 서버 분산은 **best-effort**이며 보장되지 않는다. 같은 물리 서버의 `cp-*`와 `app-*` VM에 함께 배치될 수 있으므로 설치 후 배치를 반드시 확인한다(§3c).
+`coredns-autoscaler`는 replica 수만 조정하며 배치 정책은 바꾸지 않는다. 물리 서버 분산을 강제하려면 k3s addon `Deployment/coredns`의 constraint를 바꿔야 하는데, 이는 이 변경의 범위가 아니다.
+k3s 설정 변경이나 재시작은 필요 없다. k3s가 애드온 매니페스트를 재적용해 `replicas: 1`로 되돌려도 `coredns-autoscaler`(10초 주기)가 `2`로 복구한다. 재시작 시 실제 동작과 복구 시간은 §3e 실측 결과를 따른다.
 **중단 기준(Stop & Rollback Rule): 연속 DNS 프로브에서 조회 실패가 5초를 초과하면 즉시 원복한다.**
 
 > **사전 준비 참고:** `cp-main`에는 `helm`이 설치되어 있지 않을 수 있으므로 로컬/운영 머신(`kubeconfig` 연결)에서 실행한다.
@@ -144,7 +145,7 @@ kubectl -n default run dns-probe \
 kubectl -n default wait --for=condition=Ready pod/dns-probe --timeout=60s
 ```
 
-### c. 설치: `coredns-autoscaler` 배포 및 물리 본체(`zone`) 분산 확인
+### c. 설치: `coredns-autoscaler` 배포 및 배치 확인
 
 ```sh
 helm install coredns-autoscaler deploy/coredns -n kube-system -f deploy/coredns/values-site-a.yaml --wait
@@ -154,7 +155,22 @@ kubectl get nodes -L topology.kubernetes.io/zone
 kubectl -n kube-system get endpoints kube-dns
 ```
 
-> 두 `coredns` 파드가 서로 다른 `topology.kubernetes.io/zone`(`main` / `a1` / `a2`) 노드에 배치되었는지 확인한다. 만약 같은 물리 본체의 `cp-*`·`app-*`에 함께 뜬 경우 `kubectl -n kube-system rollout restart deploy/coredns`로 재배치한다.
+설치 직후 배치를 확인한다. 두 `coredns` 파드의 `NODE`는 서로 달라야 하고(강제), 두 노드의 `topology.kubernetes.io/zone`(= 물리 서버 `main` / `a1` / `a2`)도 서로 달라야 한다(best-effort).
+
+```sh
+kubectl -n kube-system get pod -l k8s-app=kube-dns -o wide
+kubectl get nodes -L topology.kubernetes.io/zone,jammy.io/host
+```
+
+두 파드가 같은 zone(같은 물리 서버)의 노드에 있으면 재배치한다.
+
+```sh
+kubectl -n kube-system rollout restart deploy/coredns
+kubectl -n kube-system rollout status deploy/coredns --timeout=60s
+kubectl -n kube-system get pod -l k8s-app=kube-dns -o wide
+```
+
+재배치 후에도 같은 zone이면 반복 실행한다. k3s 재시작이나 노드 장애로 파드가 재생성된 뒤에도 같은 확인을 반복한다. 이 확인은 자동화되어 있지 않다.
 
 ### d. 프로브 확인 및 정리
 
