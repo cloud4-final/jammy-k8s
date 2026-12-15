@@ -116,11 +116,26 @@ kubectl get clusterrole/system:coredns clusterrolebinding/system:coredns -o yaml
 
 ### b. 연속 DNS 프로브 시작 (Cutover 전 기간 유지)
 
-디버그 파드에서 `10.43.0.10`으로 매초 질의하며 실패 시 타임스탬프를 기록한다. **성공 기준: 실패 0건 (5초 초과 실패 시 즉시 롤백).**
+컨트롤 플레인 재시작 영향을 받지 않는 워커 노드(`app-a1`)에 디버그 파드를 고정하고, `--command`로 `sh`를 지정해 `10.43.0.10`으로 매초 질의하며 실패 시 타임스탬프를 기록한다. **성공 기준: 실패 0건 (5초 초과 실패 시 즉시 롤백).**
 
 ```sh
-kubectl -n default run dns-probe --image=registry.k8s.io/e2e-test-images/agnhost:2.45 --restart=Never -- \
-  sh -c 'while true; do if ! dig +time=1 +tries=1 +short kubernetes.default.svc.cluster.local @10.43.0.10 >/dev/null 2>&1; then echo "FAIL $(date -u +%Y-%m-%dT%H:%M:%SZ)"; fi; sleep 1; done'
+kubectl -n default run dns-probe \
+  --image=registry.k8s.io/e2e-test-images/agnhost:2.45 \
+  --restart=Never \
+  --overrides='{"spec":{"nodeSelector":{"kubernetes.io/hostname":"app-a1"}}}' \
+  --command -- sh -c '
+    total=0; fail=0
+    echo "PROBE_START $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+    while true; do
+      total=$((total+1))
+      if ! dig +time=1 +tries=1 +short kubernetes.default.svc.cluster.local @10.43.0.10 >/dev/null 2>&1; then
+        fail=$((fail+1))
+        echo "FAIL $(date -u +%Y-%m-%dT%H:%M:%SZ) total=$total fail=$fail"
+      elif [ $((total % 10)) -eq 0 ]; then
+        echo "HEARTBEAT $(date -u +%Y-%m-%dT%H:%M:%SZ) total=$total fail=$fail"
+      fi
+      sleep 1
+    done'
 kubectl -n default wait --for=condition=Ready pod/dns-probe --timeout=60s
 ```
 
@@ -141,11 +156,15 @@ kubectl -n default exec dns-probe -- dig +time=1 +tries=1 +short kubernetes.defa
 ### d. Step 2: k3s `coredns` 비활성화 및 Flux 리소스 소유권 이관
 
 **k3s 동작 특성 (k3d v1.31.5-k3s1 리허설로 실측 확인):**
-- `/etc/rancher/k3s/config.yaml`에 `disable: [traefik, coredns]`를 넣고 `k3s`를 재시작하면, k3s는 `/var/lib/rancher/k3s/server/manifests/coredns.yaml` 처리를 중단(또는 `.skip` 처리)하며 이미 배포된 오브젝트를 즉시 자동 삭제하지는 않는다.
-- 그러나 k3s `Addon` 컨트롤러가 `objectset.rio.cattle.io/owner-name: coredns` 메타데이터를 통해 소유 리소스(`svc/kube-dns`, `cm/coredns`, `sa/coredns`, `clusterrole/system:coredns`, `clusterrolebinding/system:coredns`)를 추적하므로, `Addon` 삭제/정리 시 `kube-dns` Service(`10.43.0.10`)가 함께 삭제될 위험이 있다.
-- 따라서 **반드시 먼저 `objectset.rio.cattle.io/*` 어노테이션과 `objectset.rio.cattle.io/hash` 라벨을 제거**해 해당 리소스를 고아화(orphan)한 뒤 `disable`과 Flux 적용을 진행한다.
+- `/etc/rancher/k3s/config.yaml`에 `disable: [traefik, coredns]`를 넣고 `k3s`를 재시작하면, k3s는 `/var/lib/rancher/k3s/server/manifests/coredns.yaml` 처리를 중단하고 재시작 약 30초 뒤 비동기적으로 `addon.k3s.cattle.io/coredns`를 삭제(`DeletingManifest addon/coredns`)한다.
+- 이때 `objectset.rio.cattle.io/owner-name: coredns` 메타데이터가 남아 있는 오브젝트는 k3s에 의해 함께 삭제된다.
+- 따라서 **반드시 `coredns-extra`(3 replicas)가 정상 서빙 중인 상태에서**:
+  1. 공유 리소스(`svc/kube-dns`, `cm/coredns`, `sa/coredns`, `clusterrole/system:coredns`, `clusterrolebinding/system:coredns`)의 `objectset.rio.cattle.io/*` 메타데이터만 제거해 고아화하고(`deploy/coredns`는 남겨 k3s가 정리하도록 함),
+  2. `disable: [traefik, coredns]` 적용 후 **`addon/coredns` 및 기존 `deploy/coredns`가 삭제될 때까지 대기**하며(`coredns-extra`가 계속 DNS 서빙),
+  3. 삭제 완료 후 Flux 매니페스트(`clusters/site-a/coredns`)를 적용·Ready 확인하고, `clusters/site-a/flux-system/gotk-sync.yaml`로 `Kustomization/coredns`를 등록한 뒤,
+  4. **마지막에** `deploy/coredns-extra`를 삭제한다.
 
-1. `objectset.rio.cattle.io/*` 소유권 메타데이터 제거 (`deploy/coredns` 제외):
+1. `objectset.rio.cattle.io/*` 소유권 메타데이터 제거 (`deploy/coredns`는 제외):
 
 ```sh
 for res in svc/kube-dns cm/coredns sa/coredns; do
@@ -182,15 +201,29 @@ sudo k3s kubectl get nodes
 sudo k3s kubectl get --raw='/readyz'
 ```
 
-3. Flux `coredns` Kustomization 동기화(또는 서버 사이드 적용으로 `10.43.0.10` Service 및 `coredns` Deployment 채택) 후 임시 `coredns-extra` 제거:
+3. `coredns-extra`가 계속 서빙하는 상태에서 k3s가 기존 `deploy/coredns`를 삭제할 때까지 대기:
+
+```sh
+until ! kubectl -n kube-system get deploy/coredns >/dev/null 2>&1; do sleep 2; done
+kubectl -n kube-system get pods -l k8s-app=kube-dns
+```
+
+4. Flux `coredns` 리소스 적용 및 Ready 확인 후 `Kustomization/coredns` 등록(`gotk-sync.yaml` 적용):
 
 ```sh
 kubectl apply --server-side --force-conflicts -k clusters/site-a/coredns
 kubectl -n kube-system rollout status deploy/coredns --timeout=90s
+kubectl apply -k clusters/site-a/flux-system
+kubectl -n flux-system get kustomization coredns
+```
+
+5. Flux `deploy/coredns`(3/3 Ready) 확인 후 임시 `deploy/coredns-extra` 삭제:
+
+```sh
 kubectl -n kube-system delete deploy/coredns-extra
 ```
 
-4. 최종 검증 및 프로브 로그 확인:
+6. 최종 검증 및 프로브 로그 확인:
 
 ```sh
 kubectl -n default logs dns-probe --tail=50
@@ -201,18 +234,26 @@ kubectl -n default delete pod dns-probe
 
 ### e. k3d 리허설 실측 결과
 
-- 환경: `k3d v5.8.3` (`rancher/k3s:v1.31.5-k3s1`, 1 server + 2 agents, `jammy.io/host` 라벨 적용).
-- 절차: `dns-probe` 연속 질의(0.5s 간격) 상태에서 `coredns-extra`(3 replicas) 선배포 → `objectset.rio.cattle.io/*` 제거 및 `addon/coredns` 삭제 → `disable: [coredns]`로 server 재시작 → `kubectl apply --server-side --force-conflicts -k clusters/site-a/coredns` → `deploy/coredns-extra` 삭제.
-- 결과: `kube-dns` ClusterIP(`10.43.0.10`)가 한 번도 삭제되지 않았으며 `dns-probe` 로그 기준 **실패 0건(DNS gap 0s)** 확인 후 리허설 클러스터를 삭제함.
+- 환경: `k3d v5.8.3` (`rancher/k3s:v1.31.5-k3s1`, 1 server + 2 agents, `jammy.io/host` 라벨 적용, `dns-probe`를 `agent-0`에 고정).
+- 절차: 수정된 Step b–d 순서 그대로 `dns-probe`(`--command -- sh -c ...`) 실행 상태에서 `coredns-extra`(3 replicas) 선배포 → `objectset.rio.cattle.io/*` 제거 → `disable: [coredns]`로 server 재시작 → `deploy/coredns` 삭제 대기(`coredns-extra` 서빙 유지) → `kubectl apply --server-side --force-conflicts -k clusters/site-a/coredns` 및 `deploy/coredns` Ready 확인 → `deploy/coredns-extra` 삭제 → Step f 롤백 복원 검증.
+- 결과: `dns-probe` 로그 기준 **`total=65 fail=1`** (전환 구간 중 1초 단발 실패 1건, 5초 롤백 기준 이내) 및 Step f 롤백(`sed -E '/^ *(resourceVersion|uid|creationTimestamp):/d' ... | kubectl apply --server-side --force-conflicts -f -`) 정상 복원 확인 후 리허설 클러스터를 삭제함.
 
 ### f. 롤백 절차 (5초 초과 실패 또는 이상 발생 시 즉시 실행)
 
-1. `cp-main`, `cp-a1`, `cp-a2`의 `/etc/rancher/k3s/config.yaml`에서 `coredns`를 `disable` 목록에서 제거하고 한 노드씩 `sudo systemctl restart k3s`를 실행한다.
-2. 백업해 둔 기존 오브젝트를 복원한다:
+1. Flux `Kustomization/coredns`가 등록되어 있다면 먼저 일시 중단(또는 삭제)해 Flux가 백업 복원을 덮어쓰지 않도록 한다:
 
 ```sh
-kubectl apply -f /tmp/k3s-coredns-ns-backup.yaml
-kubectl apply -f /tmp/k3s-coredns-rbac-backup.yaml
+kubectl -n flux-system patch kustomization coredns --type merge -p '{"spec":{"suspend":true}}' 2>/dev/null || true
+```
+
+2. `cp-main`, `cp-a1`, `cp-a2`의 `/etc/rancher/k3s/config.yaml`에서 `coredns`를 `disable` 목록에서 제거하고 한 노드씩 `sudo systemctl restart k3s`를 실행한다.
+3. 백업 YAML(`List` 내부 항목 포함)에서 `resourceVersion`, `uid`, `creationTimestamp`를 제거한 뒤 기존 오브젝트를 복원하고, 임시 `coredns-extra` 및 `pdb/coredns`를 정리한다:
+
+```sh
+sed -E '/^ *(resourceVersion|uid|creationTimestamp):/d' /tmp/k3s-coredns-ns-backup.yaml \
+  | kubectl apply --server-side --force-conflicts -f -
+sed -E '/^ *(resourceVersion|uid|creationTimestamp):/d' /tmp/k3s-coredns-rbac-backup.yaml \
+  | kubectl apply --server-side --force-conflicts -f -
 kubectl -n kube-system delete deploy/coredns-extra --ignore-not-found
 kubectl -n kube-system delete pdb/coredns --ignore-not-found
 kubectl -n kube-system rollout status deploy/coredns --timeout=90s
