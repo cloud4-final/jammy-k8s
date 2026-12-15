@@ -113,28 +113,31 @@ kubectl -n kube-system get endpoints kube-dns
 
 ### b. 연속 DNS 프로브 시작 (설치·원복·재설치 전 기간 유지)
 
-`dig`는 `SERVFAIL`이나 `NXDOMAIN`에서도 종료 코드가 `0`이므로, 반드시 응답 헤더의 `status: NOERROR`와 실제 `A` 레코드(`ANSWER`) 존재 여부를 함께 검증한다.
+`dig`는 `SERVFAIL`이나 `NXDOMAIN`에서도 종료 코드가 `0`이므로, 반드시 응답 헤더의 `status: NOERROR`와 실제 기대 IP(`kubernetes.default` ClusterIP `10.43.0.1`)를 **UDP와 TCP(`+tcp`) 모두** 검증한다.
 
 ```sh
+EXPECTED_IP=$(kubectl -n default get svc kubernetes -o jsonpath='{.spec.clusterIP}')
 kubectl -n default run dns-probe \
   --image=registry.k8s.io/e2e-test-images/agnhost:2.45 \
   --restart=Never \
   --overrides='{"spec":{"nodeSelector":{"kubernetes.io/hostname":"app-a1"}}}' \
-  --command -- sh -c '
+  --command -- sh -c "
     total=0; fail=0
-    echo "PROBE_START $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+    echo \"PROBE_START \$(date -u +%Y-%m-%dT%H:%M:%SZ)\"
     while true; do
-      total=$((total+1))
-      out=$(dig +time=1 +tries=1 +noall +comments +answer kubernetes.default.svc.cluster.local @10.43.0.10 2>&1)
-      rc=$?
-      if [ $rc -ne 0 ] || ! echo "$out" | grep -q "status: NOERROR" || ! echo "$out" | grep -qE "[[:space:]]A[[:space:]]+[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+"; then
-        fail=$((fail+1))
-        echo "FAIL $(date -u +%Y-%m-%dT%H:%M:%SZ) total=$total fail=$fail rc=$rc"
-      elif [ $((total % 10)) -eq 0 ]; then
-        echo "HEARTBEAT $(date -u +%Y-%m-%dT%H:%M:%SZ) total=$total fail=$fail"
+      total=\$((total+1))
+      udp=\$(dig +time=1 +tries=1 +noall +comments +answer kubernetes.default.svc.cluster.local @10.43.0.10 2>&1); urc=\$?
+      tcp=\$(dig +tcp +time=1 +tries=1 +noall +comments +answer kubernetes.default.svc.cluster.local @10.43.0.10 2>&1); trc=\$?
+      uip=\$(echo \"\$udp\" | awk '/IN[[:space:]]+A[[:space:]]/{print \$NF}' | head -n1)
+      tip=\$(echo \"\$tcp\" | awk '/IN[[:space:]]+A[[:space:]]/{print \$NF}' | head -n1)
+      if [ \$urc -ne 0 ] || [ \$trc -ne 0 ] || ! echo \"\$udp\" | grep -q 'status: NOERROR' || ! echo \"\$tcp\" | grep -q 'status: NOERROR' || [ \"\$uip\" != \"$EXPECTED_IP\" ] || [ \"\$tip\" != \"$EXPECTED_IP\" ]; then
+        fail=\$((fail+1))
+        echo \"FAIL \$(date -u +%Y-%m-%dT%H:%M:%SZ) total=\$total fail=\$fail uip=\$uip tip=\$tip\"
+      elif [ \$((total % 10)) -eq 0 ]; then
+        echo \"HEARTBEAT \$(date -u +%Y-%m-%dT%H:%M:%SZ) total=\$total fail=\$fail udp=\$uip tcp=\$tip\"
       fi
       sleep 1
-    done'
+    done"
 kubectl -n default wait --for=condition=Ready pod/dns-probe --timeout=60s
 ```
 
@@ -172,13 +175,14 @@ kubectl -n default delete pod dns-probe
 
 ### f. k3d 리허설 실측 결과
 
-- 환경: `k3d` (`rancher/k3s:v1.31.5-k3s1`, 3 servers + 1 agent, `jammy.io/host` 라벨 적용, `dns-probe`를 `agent-0`에 고정).
-- 검증 항목: `dig` 응답에서 `status: NOERROR`와 실제 `A` 레코드가 모두 있을 때만 성공으로 판정.
-- 결과 (`total=120`, `fail=1`, 최대 연속 실패 1초로 5초 롤백 기준 이내):
-  - `helm install coredns-extra`: 내장 `coredns`(1) + `coredns-helm`(2) 총 3개 파드 Ready 및 `kube-dns` 엔드포인트 3개 확인.
-  - 내장 CoreDNS 호스트(`server-0`) `docker stop`: 엔드포인트 2개(`coredns-helm` 2개) 유지, 전환 순간 1초 단발 타임아웃(`total=52, rc=9`) 외 연속 응답 성공.
-  - `helm uninstall coredns-extra --wait`: 제거 중에도 `kube-dns` 엔드포인트가 1개 이상(내장 `coredns` 1개) 유지됨을 확인.
-  - 재설치(`helm install coredns-extra`)까지 정상 완료 후 리허설 클러스터 삭제.
+- **소유권 분리 검증 (`k3d` 1 server + 3 agents):**
+  - `Deployment/coredns` (`selector: k8s-app=kube-dns`) → `ReplicaSet/coredns-ccb96694c` (`1/1`)
+  - `Deployment/coredns-helm` (`selector: app.kubernetes.io/name=coredns-helm`) → `ReplicaSet/coredns-helm-848b47f569` (`2/2`)
+  - `ownerReferences`와 `pod-template-hash`가 각각 분리되어 두 Deployment가 서로의 Pod를 건드리지 않고 각자 `1`개, `2`개씩만 관리하며 `kube-dns` 엔드포인트 3개 유지 확인.
+- **UDP·TCP 기대 IP(`10.43.0.1`) 검증 및 `helm uninstall` 중 무중단 유지:**
+  - `coredns-extra` 설치 상태부터 `helm uninstall coredns-extra --wait` 완료 후까지 매초 UDP·TCP 질의 결과 `total=11, fail=0` (`udp=10.43.0.1`, `tcp=10.43.0.1`), 제거 후에도 `Deployment/coredns` `1/1` 및 `kube-dns` 엔드포인트 `10.42.1.2:53` 정상 유지 확인.
+- **내장 호스트(`server-0`) 장애 시 연속 응답 검증 (`k3d` 3 servers + 1 agent):**
+  - `server-0` `docker stop` 시 `coredns-helm` 2개 엔드포인트 유지, 전환 순간 1초 단발 타임아웃(`total=52, rc=9`) 외 연속 응답(`total=120, fail=1`) 확인.
 
 ### g. 롤백 절차 (5초 초과 실패 또는 이상 발생 시 즉시 실행)
 
