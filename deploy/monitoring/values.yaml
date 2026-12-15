@@ -78,6 +78,11 @@ alloyLogs:
   endpoint: http://jammy-main.example.invalid:9428/insert/loki/api/v1/push
   journald:
     enabled: true
+  memoryLimit: 128Mi
+  selfMetrics:
+    enabled: false
+    scrapeInterval: 30s
+    keepRegex: 'loki_.*|alloy_build_info|alloy_resources_.*|up'
 
 # OTLP gRPC trace relay in the alloy-logs DaemonSet (needs alloyLogs.enabled).
 # Apps send to alloy-otlp.<namespace>.svc:4317; alloy forwards traces only to Tempo.

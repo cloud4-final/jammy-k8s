@@ -2,6 +2,9 @@ site: jammy-a
 
 alloyLogs:
   enabled: true
+  memoryLimit: 192Mi
+  selfMetrics:
+    enabled: true
   endpoint: http://jammy-main.example.invalid:9428/insert/loki/api/v1/push
 
 natsExporter:
