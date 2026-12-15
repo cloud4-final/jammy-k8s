@@ -13,9 +13,19 @@ tests:
           path: spec.template.spec.topologySpreadConstraints[0]
           value:
             maxSkew: 1
+            topologyKey: jammy.io/host
+            whenUnsatisfiable: ScheduleAnyway
+            nodeTaintsPolicy: Honor
+            matchLabelKeys: [pod-template-hash]
+            labelSelector:
+              matchLabels:
+                app.kubernetes.io/name: nats-exporter
+      - equal:
+          path: spec.template.spec.topologySpreadConstraints[1]
+          value:
+            maxSkew: 1
             topologyKey: kubernetes.io/hostname
-            whenUnsatisfiable: DoNotSchedule
-            minDomains: 2
+            whenUnsatisfiable: ScheduleAnyway
             nodeTaintsPolicy: Honor
             matchLabelKeys: [pod-template-hash]
             labelSelector:
@@ -30,8 +40,17 @@ tests:
           path: spec.template.spec.topologySpreadConstraints[0]
           value:
             maxSkew: 1
+            topologyKey: jammy.io/host
+            whenUnsatisfiable: ScheduleAnyway
+            labelSelector:
+              matchLabels:
+                app.kubernetes.io/name: nats-exporter
+      - equal:
+          path: spec.template.spec.topologySpreadConstraints[1]
+          value:
+            maxSkew: 1
             topologyKey: kubernetes.io/hostname
-            whenUnsatisfiable: DoNotSchedule
+            whenUnsatisfiable: ScheduleAnyway
             labelSelector:
               matchLabels:
                 app.kubernetes.io/name: nats-exporter
