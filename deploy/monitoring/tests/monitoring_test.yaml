@@ -134,21 +134,12 @@ tests:
             values: [app-a1, app-a2]
       - equal:
           path: spec.template.spec.topologySpreadConstraints[0].topologyKey
-          value: jammy.io/host
+          value: kubernetes.io/hostname
       - equal:
           path: spec.template.spec.topologySpreadConstraints[0].maxSkew
           value: 1
       - equal:
           path: spec.template.spec.topologySpreadConstraints[0].whenUnsatisfiable
-          value: DoNotSchedule
-      - equal:
-          path: spec.template.spec.topologySpreadConstraints[1].topologyKey
-          value: kubernetes.io/hostname
-      - equal:
-          path: spec.template.spec.topologySpreadConstraints[1].maxSkew
-          value: 1
-      - equal:
-          path: spec.template.spec.topologySpreadConstraints[1].whenUnsatisfiable
           value: DoNotSchedule
 
   - it: reads the postgres DSN from the existing pg-mon Secret
@@ -168,21 +159,12 @@ tests:
             values: [app-a1, app-a2]
       - equal:
           path: spec.template.spec.topologySpreadConstraints[0].topologyKey
-          value: jammy.io/host
+          value: kubernetes.io/hostname
       - equal:
           path: spec.template.spec.topologySpreadConstraints[0].maxSkew
           value: 1
       - equal:
           path: spec.template.spec.topologySpreadConstraints[0].whenUnsatisfiable
-          value: DoNotSchedule
-      - equal:
-          path: spec.template.spec.topologySpreadConstraints[1].topologyKey
-          value: kubernetes.io/hostname
-      - equal:
-          path: spec.template.spec.topologySpreadConstraints[1].maxSkew
-          value: 1
-      - equal:
-          path: spec.template.spec.topologySpreadConstraints[1].whenUnsatisfiable
           value: DoNotSchedule
       - contains:
           path: spec.template.spec.containers[0].env
