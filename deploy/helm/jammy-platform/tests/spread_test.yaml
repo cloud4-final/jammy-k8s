@@ -103,8 +103,8 @@ tests:
           path: spec.template.spec.topologySpreadConstraints
           value:
             - maxSkew: 1
-              topologyKey: jammy.io/host
-              whenUnsatisfiable: ScheduleAnyway
+              topologyKey: kubernetes.io/hostname
+              whenUnsatisfiable: DoNotSchedule
               matchLabelKeys:
                 - pod-template-hash
               nodeTaintsPolicy: Honor
@@ -126,8 +126,8 @@ tests:
           path: spec.template.spec.topologySpreadConstraints
           value:
             - maxSkew: 1
-              topologyKey: jammy.io/host
-              whenUnsatisfiable: ScheduleAnyway
+              topologyKey: kubernetes.io/hostname
+              whenUnsatisfiable: DoNotSchedule
               matchLabelKeys:
                 - pod-template-hash
               nodeTaintsPolicy: Honor
@@ -150,8 +150,8 @@ tests:
           path: spec.template.spec.topologySpreadConstraints
           value:
             - maxSkew: 1
-              topologyKey: jammy.io/host
-              whenUnsatisfiable: ScheduleAnyway
+              topologyKey: kubernetes.io/hostname
+              whenUnsatisfiable: DoNotSchedule
               matchLabelKeys:
                 - pod-template-hash
               nodeTaintsPolicy: Honor
@@ -167,8 +167,8 @@ tests:
           path: spec.template.spec.topologySpreadConstraints
           value:
             - maxSkew: 1
-              topologyKey: jammy.io/host
-              whenUnsatisfiable: ScheduleAnyway
+              topologyKey: kubernetes.io/hostname
+              whenUnsatisfiable: DoNotSchedule
               matchLabelKeys:
                 - pod-template-hash
               nodeTaintsPolicy: Honor
@@ -197,8 +197,8 @@ tests:
           path: spec.template.spec.topologySpreadConstraints
           value:
             - maxSkew: 1
-              topologyKey: jammy.io/host
-              whenUnsatisfiable: ScheduleAnyway
+              topologyKey: kubernetes.io/hostname
+              whenUnsatisfiable: DoNotSchedule
               matchLabelKeys:
                 - pod-template-hash
               nodeTaintsPolicy: Honor

@@ -35,8 +35,7 @@ siteAResources:
 instruction-api:
   replicas: 3
   spread: true
-  spreadWhenUnsatisfiable: ScheduleAnyway
-  spreadTopologyKey: jammy.io/host
+  spreadWhenUnsatisfiable: DoNotSchedule
   spreadNodeTaintsPolicy: Honor
   nodeSelector:
     jammy.io/role: app
@@ -50,8 +49,7 @@ operator-dashboard:
   enabled: true
   replicas: 2
   spread: true
-  spreadWhenUnsatisfiable: ScheduleAnyway
-  spreadTopologyKey: jammy.io/host
+  spreadWhenUnsatisfiable: DoNotSchedule
   spreadNodeTaintsPolicy: Honor
   service: {type: NodePort, nodePort: 30081}
   nodeSelector:
@@ -107,8 +105,7 @@ processor:
   impl: go
   replicas: 4
   spread: true
-  spreadWhenUnsatisfiable: ScheduleAnyway
-  spreadTopologyKey: jammy.io/host
+  spreadWhenUnsatisfiable: DoNotSchedule
   spreadNodeTaintsPolicy: Honor
   nodeSelector:
     jammy.io/role: app
@@ -135,8 +132,7 @@ archiver:
 portal-publisher:
   replicas: 3
   spread: true
-  spreadWhenUnsatisfiable: ScheduleAnyway
-  spreadTopologyKey: jammy.io/host
+  spreadWhenUnsatisfiable: DoNotSchedule
   spreadNodeTaintsPolicy: Honor
   nodeSelector:
     jammy.io/role: app
