@@ -226,6 +226,7 @@ spec:
         {{- $alloyOutput = append $alloyOutput .Values.alloyOtlp.tempoEndpoint }}
         {{- end }}
         checksum/alloy-output: {{ $alloyOutput | toJson | sha256sum | quote }}
+        checksum/alloy-self-metrics: {{ .Values.alloyLogs.selfMetrics | toJson | sha256sum | quote }}
       labels:
         app: alloy-logs
         app.kubernetes.io/name: alloy-logs
