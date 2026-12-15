@@ -225,7 +225,34 @@ Confirm sustained HTTP `202` responses on `ingest-a1` (for example via ingest ac
 4. Apply `replayKeysSecret: jammy-replay-signing` to `ingest.instances[1]` (`a2`), run `helm upgrade`, wait for `deploy/jammy-platform-ingest-a2` to become `Ready`, and run the same mount check and sustained `202` check on `ingest-a2`.
 5. Optionally, once both instances are verified, move `replayKeysSecret: jammy-replay-signing` to the common `ingest.replayKeysSecret` field and remove the per-instance overrides (no Pod restart occurs because the rendered manifests are identical).
 
-**Rollback**: Remove `replayKeysSecret` from the affected instance entry (`a1` or `a2`) in the values file and run `helm upgrade` to return that instance to the unmounted state without affecting the other instance.
+### Replay key rollback
+
+Choose the procedure by where the key is set in the values file. Removing the key from an instance changes its pod template, so `helm upgrade` restarts that instance. With `Recreate`, intake on that instance stops until the new Pod is `Ready`. Both procedures use the example of rolling back `a1`. To roll back `a2`, swap `a1` and `a2`.
+
+**Before the common field is used (steps 2 to 4, per-instance keys)**
+
+1. Remove `replayKeysSecret` from the `a1` entry in `ingest.instances`. Leave the `a2` entry as it is.
+2. Run `helm upgrade`. Only `ingest-a1` returns to the unmounted state. `ingest-a2` does not restart.
+
+**After step 5 (common `ingest.replayKeysSecret` mounts both instances)**
+
+1. Remove the common `ingest.replayKeysSecret` value, and in the same edit set `replayKeysSecret: jammy-replay-signing` (the Secret name used before) on the `a2` entry:
+
+   ```yaml
+   ingest:
+     # replayKeysSecret is removed from this level
+     instances:
+       - name: a1
+         # no replayKeysSecret
+       - name: a2
+         replayKeysSecret: jammy-replay-signing
+   ```
+
+   The snippet shows only the keys that change. Keep every other field of each entry, because Helm replaces the whole `instances` list.
+
+2. Run `helm upgrade`. Only the `ingest-a1` mount disappears. `ingest-a2` renders the same as before and does not restart.
+
+Removing only the common value unmounts both instances and restarts both Pods at the same time.
 
 ## Install or render
 
