@@ -35,6 +35,17 @@ capabilities:
   drop: [ALL]
 {{- end -}}
 
+{{- define "jammy.nodeLossTolerations" -}}
+- key: node.kubernetes.io/not-ready
+  operator: Exists
+  effect: NoExecute
+  tolerationSeconds: 30
+- key: node.kubernetes.io/unreachable
+  operator: Exists
+  effect: NoExecute
+  tolerationSeconds: 30
+{{- end -}}
+
 {{- define "jammy.podSettings" -}}
 {{- with .serviceAccount }}
 serviceAccountName: {{ . | quote }}
@@ -153,7 +164,7 @@ credential_process = {{ .helperPath }} credential-process --certificate {{ .cert
 {{- $ingestReplayKeysSecret := "" -}}
 {{- if eq $svc "ingest" -}}
   {{- $imageOverride = default "" $app.image -}}
-  {{- $ingestReplayKeysSecret = default "" $app.replayKeysSecret -}}
+  {{- $ingestReplayKeysSecret = default "" (default $app.replayKeysSecret .replayKeysSecret) -}}
 {{- end -}}
 {{- $apiHA := and (eq $svc "instruction-api") (gt (int $app.replicas) 1) -}}
 {{- $image := $svc -}}
@@ -406,7 +417,7 @@ credential_process = {{ .helperPath }} credential-process --certificate {{ .cert
   {{- $_ := set $env "LEADER_ELECTION" "kubernetes" }}
   {{- $_ := set $env "LEADER_ELECTION_LEASE" (include "jammy.name" .) }}
 {{- end }}
-{{- $tolerations := concat (default list $app.tolerations) (list (dict "key" "node.kubernetes.io/not-ready" "operator" "Exists" "effect" "NoExecute" "tolerationSeconds" 30) (dict "key" "node.kubernetes.io/unreachable" "operator" "Exists" "effect" "NoExecute" "tolerationSeconds" 30)) -}}
+{{- $tolerations := concat (default list $app.tolerations) (include "jammy.nodeLossTolerations" . | fromYamlArray) -}}
 {{- $priorityClass := "" -}}
 {{- if has $svc (list "instruction-api" "dispatcher") }}
   {{- $priorityClass = "jammy-control" }}
@@ -475,16 +486,14 @@ spec:
       {{- if $app.spread }}
       topologySpreadConstraints:
         - maxSkew: 1
-          topologyKey: kubernetes.io/hostname
-          {{- if eq (default "ScheduleAnyway" $app.spreadWhenUnsatisfiable) "DoNotSchedule" }}
-          whenUnsatisfiable: DoNotSchedule
+          topologyKey: {{ default "kubernetes.io/hostname" $app.spreadTopologyKey }}
+          whenUnsatisfiable: {{ default "ScheduleAnyway" $app.spreadWhenUnsatisfiable }}
+          {{- if or (eq (default "ScheduleAnyway" $app.spreadWhenUnsatisfiable) "DoNotSchedule") $app.spreadNodeTaintsPolicy }}
           matchLabelKeys:
             - pod-template-hash
+          {{- end }}
           {{- with $app.spreadNodeTaintsPolicy }}
           nodeTaintsPolicy: {{ . }}
-          {{- end }}
-          {{- else }}
-          whenUnsatisfiable: ScheduleAnyway
           {{- end }}
           labelSelector:
             matchLabels:

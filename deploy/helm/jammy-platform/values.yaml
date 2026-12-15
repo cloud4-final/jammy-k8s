@@ -141,6 +141,7 @@ ingest:
   instances:
     - name: a1
       stream: raw-a1
+      replayKeysSecret: ""
       nodeSelector: {}
       service: {type: ClusterIP}
 

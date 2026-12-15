@@ -58,6 +58,91 @@ tests:
       - equal:
           path: spec.template.spec.containers[0].image
           value: ghcr.io/cloud4-final/jammy-application/ingest-go@sha256:0000000000000000000000000000000000000000000000000000000000000001
+  - it: connects the replay key to a1 only when set per instance
+    set:
+      ingest.instances:
+        - name: a1
+          stream: raw-a1
+          natsUrlSecretKey: NATS_URL_A1
+          nodeSelector: {jammy.io/ingest-instance: a1}
+          service: {type: ClusterIP}
+          replayKeysSecret: jammy-replay-signing
+        - name: a2
+          stream: raw-a2
+          natsUrlSecretKey: NATS_URL_A2
+          nodeSelector: {jammy.io/ingest-instance: a2}
+          service: {type: ClusterIP}
+    asserts:
+      - hasDocuments:
+          count: 2
+      - contains:
+          path: spec.template.spec.volumes
+          content:
+            name: replay-keys
+            secret:
+              secretName: jammy-replay-signing
+              items:
+                - {key: REPLAY_HMAC_KEYS, path: keys.json}
+        documentIndex: 0
+      - contains:
+          path: spec.template.spec.containers[0].volumeMounts
+          content: {name: replay-keys, mountPath: /var/run/jammy/replay, readOnly: true}
+        documentIndex: 0
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: INGEST_REPLAY_KEYS_FILE, value: /var/run/jammy/replay/keys.json}
+        documentIndex: 0
+      - notContains:
+          path: spec.template.spec.volumes
+          content: {name: replay-keys}
+          any: true
+        documentIndex: 1
+      - notContains:
+          path: spec.template.spec.containers[0].volumeMounts
+          content: {name: replay-keys}
+          any: true
+        documentIndex: 1
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          content: {name: INGEST_REPLAY_KEYS_FILE}
+          any: true
+        documentIndex: 1
+  - it: prefers instance replay key over common replay key
+    set:
+      ingest.replayKeysSecret: replay-keys-common
+      ingest.instances:
+        - name: a1
+          stream: raw-a1
+          natsUrlSecretKey: NATS_URL_A1
+          nodeSelector: {jammy.io/ingest-instance: a1}
+          service: {type: ClusterIP}
+          replayKeysSecret: replay-keys-a1
+        - name: a2
+          stream: raw-a2
+          natsUrlSecretKey: NATS_URL_A2
+          nodeSelector: {jammy.io/ingest-instance: a2}
+          service: {type: ClusterIP}
+    asserts:
+      - hasDocuments:
+          count: 2
+      - contains:
+          path: spec.template.spec.volumes
+          content:
+            name: replay-keys
+            secret:
+              secretName: replay-keys-a1
+              items:
+                - {key: REPLAY_HMAC_KEYS, path: keys.json}
+        documentIndex: 0
+      - contains:
+          path: spec.template.spec.volumes
+          content:
+            name: replay-keys
+            secret:
+              secretName: replay-keys-common
+              items:
+                - {key: REPLAY_HMAC_KEYS, path: keys.json}
+        documentIndex: 1
   - it: security_context_hardened
     asserts:
       - equal:
