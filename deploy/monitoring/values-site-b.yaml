@@ -12,6 +12,7 @@ vmagent:
     a2: vmagent-b2
 
 natsExporter:
+  spreadPerRevision: true
   targets:
     - {name: js-b1, port: 7777, url: http://js-b1:8222}
 
@@ -27,6 +28,7 @@ vm:
 postgresExporter:
   dsnSecretName: pg-mon-b
   dsnSecretKey: DATA_SOURCE_NAME
+  spreadPerRevision: true
 
 alloyLogs:
   enabled: true
