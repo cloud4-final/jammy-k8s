@@ -153,7 +153,7 @@ credential_process = {{ .helperPath }} credential-process --certificate {{ .cert
 {{- $ingestReplayKeysSecret := "" -}}
 {{- if eq $svc "ingest" -}}
   {{- $imageOverride = default "" $app.image -}}
-  {{- $ingestReplayKeysSecret = default "" $app.replayKeysSecret -}}
+  {{- $ingestReplayKeysSecret = default "" (default $app.replayKeysSecret .replayKeysSecret) -}}
 {{- end -}}
 {{- $apiHA := and (eq $svc "instruction-api") (gt (int $app.replicas) 1) -}}
 {{- $image := $svc -}}
