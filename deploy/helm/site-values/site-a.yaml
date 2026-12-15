@@ -37,6 +37,7 @@ instruction-api:
   spread: true
   spreadWhenUnsatisfiable: ScheduleAnyway
   spreadTopologyKey: jammy.io/host
+  spreadNodeTaintsPolicy: Honor
   nodeSelector:
     jammy.io/role: app
   service:
@@ -51,6 +52,7 @@ operator-dashboard:
   spread: true
   spreadWhenUnsatisfiable: ScheduleAnyway
   spreadTopologyKey: jammy.io/host
+  spreadNodeTaintsPolicy: Honor
   service: {type: NodePort, nodePort: 30081}
   nodeSelector:
     role: ingest
@@ -107,6 +109,7 @@ processor:
   spread: true
   spreadWhenUnsatisfiable: ScheduleAnyway
   spreadTopologyKey: jammy.io/host
+  spreadNodeTaintsPolicy: Honor
   nodeSelector:
     jammy.io/role: app
   env:
@@ -134,6 +137,7 @@ portal-publisher:
   spread: true
   spreadWhenUnsatisfiable: ScheduleAnyway
   spreadTopologyKey: jammy.io/host
+  spreadNodeTaintsPolicy: Honor
   nodeSelector:
     jammy.io/role: app
   env:

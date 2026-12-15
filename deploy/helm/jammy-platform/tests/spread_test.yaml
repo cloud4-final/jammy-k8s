@@ -87,8 +87,10 @@ tests:
       - equal:
           path: spec.template.spec.topologySpreadConstraints[0].whenUnsatisfiable
           value: ScheduleAnyway
-      - notExists:
+      - equal:
           path: spec.template.spec.topologySpreadConstraints[0].matchLabelKeys
+          value:
+            - pod-template-hash
       - notExists:
           path: spec.template.spec.affinity
   - it: Site A uses soft jammy.io/host spread for replicated HA apps
@@ -105,6 +107,9 @@ tests:
             - maxSkew: 1
               topologyKey: jammy.io/host
               whenUnsatisfiable: ScheduleAnyway
+              matchLabelKeys:
+                - pod-template-hash
+              nodeTaintsPolicy: Honor
               labelSelector:
                 matchLabels:
                   app.kubernetes.io/name: jammy-platform
@@ -125,6 +130,9 @@ tests:
             - maxSkew: 1
               topologyKey: jammy.io/host
               whenUnsatisfiable: ScheduleAnyway
+              matchLabelKeys:
+                - pod-template-hash
+              nodeTaintsPolicy: Honor
               labelSelector:
                 matchLabels:
                   app.kubernetes.io/name: jammy-platform
@@ -146,6 +154,9 @@ tests:
             - maxSkew: 1
               topologyKey: jammy.io/host
               whenUnsatisfiable: ScheduleAnyway
+              matchLabelKeys:
+                - pod-template-hash
+              nodeTaintsPolicy: Honor
               labelSelector:
                 matchLabels:
                   app.kubernetes.io/name: jammy-platform
@@ -160,6 +171,9 @@ tests:
             - maxSkew: 1
               topologyKey: jammy.io/host
               whenUnsatisfiable: ScheduleAnyway
+              matchLabelKeys:
+                - pod-template-hash
+              nodeTaintsPolicy: Honor
               labelSelector:
                 matchLabels:
                   app.kubernetes.io/name: jammy-platform
@@ -187,6 +201,9 @@ tests:
             - maxSkew: 1
               topologyKey: jammy.io/host
               whenUnsatisfiable: ScheduleAnyway
+              matchLabelKeys:
+                - pod-template-hash
+              nodeTaintsPolicy: Honor
               labelSelector:
                 matchLabels:
                   app.kubernetes.io/name: jammy-platform
@@ -209,5 +226,7 @@ tests:
       - equal:
           path: spec.template.spec.topologySpreadConstraints[0].whenUnsatisfiable
           value: ScheduleAnyway
-      - notExists:
+      - equal:
           path: spec.template.spec.topologySpreadConstraints[0].matchLabelKeys
+          value:
+            - pod-template-hash

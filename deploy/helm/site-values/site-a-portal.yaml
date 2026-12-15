@@ -4,6 +4,7 @@ portalWeb:
   spread: true
   spreadWhenUnsatisfiable: ScheduleAnyway
   spreadTopologyKey: jammy.io/host
+  spreadNodeTaintsPolicy: Honor
   # Preserve the deployed Pod template. Remove this override in a planned portal rollout.
   seccompProfile: ""
   nodeSelector:

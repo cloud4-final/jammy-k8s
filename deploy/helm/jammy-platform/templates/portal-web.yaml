@@ -42,17 +42,14 @@ spec:
       tolerations:
         {{- toYaml $tolerations | nindent 8 }}
       {{- if and $portal.spread (gt (int $portal.replicas) 1) }}
-      {{- $when := default "ScheduleAnyway" $portal.spreadWhenUnsatisfiable }}
       topologySpreadConstraints:
         - maxSkew: 1
           topologyKey: {{ default "kubernetes.io/hostname" $portal.spreadTopologyKey }}
-          whenUnsatisfiable: {{ $when }}
-          {{- if eq $when "DoNotSchedule" }}
+          whenUnsatisfiable: {{ default "ScheduleAnyway" $portal.spreadWhenUnsatisfiable }}
           matchLabelKeys:
             - pod-template-hash
           {{- with $portal.spreadNodeTaintsPolicy }}
           nodeTaintsPolicy: {{ . }}
-          {{- end }}
           {{- end }}
           labelSelector:
             matchLabels:
