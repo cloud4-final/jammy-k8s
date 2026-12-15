@@ -1,0 +1,13 @@
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: coredns-extra
+  namespace: kube-system
+  labels:
+    k8s-app: kube-dns
+    jammy.io/managed-by: flux
+spec:
+  maxUnavailable: 1
+  selector:
+    matchLabels:
+      k8s-app: kube-dns
