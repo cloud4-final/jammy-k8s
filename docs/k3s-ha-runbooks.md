@@ -94,26 +94,23 @@ kubectl label node cp-main app-main cp-a1 app-a1 cp-a2 app-a2 jammy.io/host-
 
 ---
 
-## 3. CoreDNS 1단계 HA 추가 배포 Runbook (내장 유지 + `coredns-helm` 2 replicas)
+## 3. CoreDNS 2복제본 유지 Runbook (내장 `Deployment/coredns` + `coredns-autoscaler`)
 
-k3s 내장 `coredns` 애드온(1 replica)은 그대로 유지하고, `deploy/coredns` Helm 차트로 보조 Deployment(`coredns-helm`, 2 replicas, 30s toleration, PDB, `jammy.io/host` 분산)만 추가한다.
-두 Deployment의 selector(`k8s-app: kube-dns` vs `app.kubernetes.io/name: coredns-helm`)는 서로 분리되어 있고, Pod 라벨에만 `k8s-app: kube-dns`를 공유하므로 기존 `svc/kube-dns`(`10.43.0.10`)가 내장 1개 + 추가 2개(총 3개)로 분산 응답한다.
-k3s 설정 변경, k3s 재시작, 애드온 삭제가 모두 필요 없으며 원복은 `helm uninstall` 한 번이다.
-**중단 기준(Stop & Rollback Rule): 연속 DNS 프로브에서 조회 실패가 5초를 초과하면 즉시 `helm uninstall`로 원복한다.**
+k3s 내장 `Deployment/coredns` 하나만 유지한 채 `deploy/coredns` 차트(`cluster-proportional-autoscaler`)를 설치해 `replicas: 2`를 지속적으로 유지한다.
+내장 `coredns`는 이미 `topologySpreadConstraints` (`kubernetes.io/hostname`, `DoNotSchedule`)가 적용되어 있으므로, `replicas: 2`가 유지되면 항상 **서로 다른 물리 호스트 2곳에 1개씩** 배치된다.
+k3s 설정 변경이나 재시작이 필요 없으며, k3s가 애드온 매니페스트를 재적용해 `replicas: 1`로 되돌려도 `coredns-autoscaler`(10초 주기)가 즉시 `2`로 복구한다.
+**중단 기준(Stop & Rollback Rule): 연속 DNS 프로브에서 조회 실패가 5초를 초과하면 즉시 원복한다.**
 
-> **사전 준비 참고:** `cp-main`에는 `helm`이 설치되어 있지 않을 수 있으므로 로컬/운영 머신(`kubeconfig` 연결)에서 실행하거나 `helm` 바이너리를 준비한다. 또한 k3d 리허설(`v1.31.5-k3s1`)과 라이브 클러스터(`v1.37.2+k3s1`) 간 k3s/CoreDNS 버전 차이가 있으므로, 라이브 설치 전 `cm/coredns`와 `sa/coredns` 존재를 먼저 확인한다.
+> **사전 준비 참고:** `cp-main`에는 `helm`이 설치되어 있지 않을 수 있으므로 로컬/운영 머신(`kubeconfig` 연결)에서 실행한다.
 
 ### a. 사전 점검
 
 ```sh
 helm version
-kubectl -n kube-system get deploy,svc,cm,sa -l k8s-app=kube-dns -o wide
-kubectl -n kube-system get endpoints kube-dns
+kubectl -n kube-system get deploy/coredns svc/kube-dns endpoints/kube-dns -o wide
 ```
 
-### b. 연속 DNS 프로브 시작 (설치·원복·재설치 전 기간 유지)
-
-`dig`는 `SERVFAIL`이나 `NXDOMAIN`에서도 종료 코드가 `0`이므로, 반드시 응답 헤더의 `status: NOERROR`와 실제 기대 IP(`kubernetes.default` ClusterIP `10.43.0.1`)를 **UDP와 TCP(`+tcp`) 모두** 검증한다.
+### b. 연속 DNS 프로브 시작 (UDP·TCP 기대 IP `10.43.0.1` 검증)
 
 ```sh
 EXPECTED_IP=$(kubectl -n default get svc kubernetes -o jsonpath='{.spec.clusterIP}')
@@ -141,53 +138,32 @@ kubectl -n default run dns-probe \
 kubectl -n default wait --for=condition=Ready pod/dns-probe --timeout=60s
 ```
 
-### c. 설치: `coredns-helm` 2 replicas 배포 및 엔드포인트 확인
+### c. 설치: `coredns-autoscaler` 배포 및 2노드 분산 확인
 
 ```sh
-helm install coredns-extra deploy/coredns -n kube-system -f deploy/coredns/values-site-a.yaml --wait
-kubectl -n kube-system rollout status deploy/coredns-helm --timeout=90s
+helm install coredns-autoscaler deploy/coredns -n kube-system -f deploy/coredns/values-site-a.yaml --wait
+kubectl -n kube-system rollout status deploy/coredns --timeout=60s
 kubectl -n kube-system get pods -l k8s-app=kube-dns -o wide
 kubectl -n kube-system get endpoints kube-dns
-for ip in $(kubectl -n kube-system get pods -l k8s-app=kube-dns -o jsonpath='{.items[*].status.podIP}'); do
-  echo "Testing pod $ip"
-  kubectl -n default exec dns-probe -- dig +time=1 +tries=1 +noall +comments +answer kubernetes.default.svc.cluster.local @"$ip"
-done
 ```
 
-### d. 원복(`helm uninstall`) 및 재설치 중 `kube-dns` 엔드포인트 유지 확인
-
-원복 시 `coredns-helm` 파드 2개가 제거되더라도 내장 `coredns` 파드 1개가 `kube-dns` 엔드포인트에 항상 1개 이상 남는지 확인한다.
+### d. 프로브 확인 및 정리
 
 ```sh
-helm uninstall coredns-extra -n kube-system --wait
-kubectl -n kube-system get endpoints kube-dns
-kubectl -n kube-system get pods -l k8s-app=kube-dns -o wide
-```
-
-### e. 프로브 결과 확인 및 정리
-
-```sh
-kubectl -n default logs dns-probe --tail=50
-kubectl -n kube-system get deploy,pdb -l k8s-app=kube-dns
-kubectl -n kube-system get endpoints kube-dns
+kubectl -n default logs dns-probe --tail=30
 kubectl -n default delete pod dns-probe
 ```
 
-### f. k3d 리허설 실측 결과
+### e. k3d 리허설 실측 결과
 
-- **소유권 분리 검증 (`k3d` 1 server + 3 agents):**
-  - `Deployment/coredns` (`selector: k8s-app=kube-dns`) → `ReplicaSet/coredns-ccb96694c` (`1/1`)
-  - `Deployment/coredns-helm` (`selector: app.kubernetes.io/name=coredns-helm`) → `ReplicaSet/coredns-helm-848b47f569` (`2/2`)
-  - `ownerReferences`와 `pod-template-hash`가 각각 분리되어 두 Deployment가 서로의 Pod를 건드리지 않고 각자 `1`개, `2`개씩만 관리하며 `kube-dns` 엔드포인트 3개 유지 확인.
-- **UDP·TCP 기대 IP(`10.43.0.1`) 검증 및 `helm uninstall` 중 무중단 유지:**
-  - `coredns-extra` 설치 상태부터 `helm uninstall coredns-extra --wait` 완료 후까지 매초 UDP·TCP 질의 결과 `total=11, fail=0` (`udp=10.43.0.1`, `tcp=10.43.0.1`), 제거 후에도 `Deployment/coredns` `1/1` 및 `kube-dns` 엔드포인트 `10.42.1.2:53` 정상 유지 확인.
-- **내장 호스트(`server-0`) 장애 시 연속 응답 검증 (`k3d` 3 servers + 1 agent):**
-  - `server-0` `docker stop` 시 `coredns-helm` 2개 엔드포인트 유지, 전환 순간 1초 단발 타임아웃(`total=52, rc=9`) 외 연속 응답(`total=120, fail=1`) 확인.
+- **내장 2개 확장 및 분산 (`k3d` 1 server + 2 agents):** `coredns-autoscaler` 설치 후 내장 `Deployment/coredns`가 `2/2`로 확장되어 서로 다른 2개 노드(`server-0`, `agent-1`)에 각 1개씩 배치되고 `kube-dns` 엔드포인트 2개 확인.
+- **k3s 리셋(`replicas=1`) 자동 복구:** `kubectl scale deploy/coredns --replicas=1` 실행 15초 내 `2/2`로 자동 복구 및 서로 다른 2노드 분산 확인.
+- **원복 중 무중단 DNS 유지 (UDP·TCP):** `helm uninstall coredns-autoscaler` + `scale deploy/coredns --replicas=1` 진행 중에도 `total=9, fail=0` (`udp=10.43.0.1`, `tcp=10.43.0.1`) 확인.
 
-### g. 롤백 절차 (5초 초과 실패 또는 이상 발생 시 즉시 실행)
+### f. 롤백 절차
 
 ```sh
-helm uninstall coredns-extra -n kube-system --ignore-not-found --wait
+helm uninstall coredns-autoscaler -n kube-system --ignore-not-found --wait
+kubectl -n kube-system scale deploy/coredns --replicas=1
 kubectl -n kube-system get endpoints kube-dns
-kubectl -n kube-system get pods -l k8s-app=kube-dns -o wide
 ```

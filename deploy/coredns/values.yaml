@@ -1,31 +1,26 @@
-# 추가 CoreDNS 파드(Deployment)만 배포한다. k3s 내장 coredns 오브젝트(ConfigMap, ServiceAccount, Service kube-dns)는 재사용한다.
-site: jammy-a
-nameOverride: coredns-helm
-
-replicas: 2
-revisionHistoryLimit: 3
+# k3s 내장 Deployment/coredns의 replicas를 2로 유지하는 cluster-proportional-autoscaler 설정
+nameOverride: coredns-autoscaler
+target: deployment/coredns
+pollPeriodSeconds: 10
 
 image:
-  repository: rancher/mirrored-coredns-coredns
-  tag: "1.14.7"
+  repository: registry.k8s.io/cpa/cluster-proportional-autoscaler
+  tag: "v1.9.0"
   pullPolicy: IfNotPresent
 
 priorityClassName: system-cluster-critical
 
-# k3s 소유 오브젝트 이름 (생성하지 않음)
-serviceAccountName: coredns
-configMapName: coredns
-customConfigMapName: coredns-custom
-
-pdb:
-  enabled: true
-  maxUnavailable: 1
+ladder:
+  coresToReplicas: []
+  nodesToReplicas:
+    - [1, 1]
+    - [2, 2]
 
 resources:
   requests:
-    cpu: 100m
-    memory: 70Mi
+    cpu: 20m
+    memory: 32Mi
   limits:
-    memory: 170Mi
+    memory: 64Mi
 
 tolerationSeconds: 30

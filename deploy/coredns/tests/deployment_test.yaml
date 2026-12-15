@@ -1,95 +1,49 @@
-suite: coredns deployment
+suite: coredns autoscaler deployment
 templates:
   - deployment.yaml
-release:
-  name: coredns
-  namespace: kube-system
+  - configmap.yaml
+  - rbac.yaml
 tests:
-  - it: renders Deployment coredns-helm with 2 replicas, 1.14.7 image, 30s tolerations, and soft spread
+  - it: renders coredns-autoscaler targeting deployment/coredns with 2-replica ladder
     values:
       - ../values-site-a.yaml
+    documentSelector:
+      path: kind
+      value: Deployment
     asserts:
-      - hasDocuments:
-          count: 1
-      - isKind:
-          of: Deployment
       - equal:
           path: metadata.name
-          value: coredns-helm
+          value: coredns-autoscaler
       - equal:
           path: spec.replicas
-          value: 2
-      - equal:
-          path: spec.template.spec.priorityClassName
-          value: system-cluster-critical
-      - equal:
-          path: spec.template.spec.containers[0].image
-          value: rancher/mirrored-coredns-coredns:1.14.7
-      - equal:
-          path: spec.template.spec.containers[0].args
-          value:
-            - -conf
-            - /etc/coredns/Corefile
-      - equal:
-          path: spec.template.spec.containers[0].securityContext.allowPrivilegeEscalation
-          value: false
-      - equal:
-          path: spec.template.spec.containers[0].securityContext.readOnlyRootFilesystem
-          value: true
-      - equal:
-          path: spec.template.spec.tolerations[2].key
-          value: node.kubernetes.io/not-ready
-      - equal:
-          path: spec.template.spec.tolerations[2].tolerationSeconds
-          value: 30
-      - equal:
-          path: spec.template.spec.tolerations[3].key
-          value: node.kubernetes.io/unreachable
-      - equal:
-          path: spec.template.spec.tolerations[3].tolerationSeconds
-          value: 30
-      - equal:
-          path: spec.template.spec.topologySpreadConstraints[0].topologyKey
-          value: kubernetes.io/hostname
-      - equal:
-          path: spec.template.spec.topologySpreadConstraints[0].whenUnsatisfiable
-          value: DoNotSchedule
-      - equal:
-          path: spec.template.spec.topologySpreadConstraints[0].nodeTaintsPolicy
-          value: Honor
-      - equal:
-          path: spec.template.spec.topologySpreadConstraints[0].matchLabelKeys
-          value:
-            - pod-template-hash
-      - equal:
-          path: spec.template.spec.volumes[0].configMap.items
-          value:
-            - key: Corefile
-              path: Corefile
-            - key: NodeHosts
-              path: NodeHosts
-
-  - it: reuses k3s-owned ServiceAccount and ConfigMaps and keeps kube-dns label
+          value: 1
+      - contains:
+          path: spec.template.spec.containers[0].command
+          content: --target=deployment/coredns
+      - contains:
+          path: spec.template.spec.containers[0].command
+          content: --configmap=coredns-autoscaler
+  - it: configures ConfigMap ladder for 2 replicas when nodes >= 2
+    values:
+      - ../values-site-a.yaml
+    documentSelector:
+      path: kind
+      value: ConfigMap
     asserts:
-      - equal:
-          path: spec.template.spec.serviceAccountName
-          value: coredns
-      - equal:
-          path: spec.template.spec.volumes[0].configMap.name
-          value: coredns
-      - equal:
-          path: spec.template.spec.volumes[1].configMap.name
-          value: coredns-custom
-      - equal:
-          path: spec.template.spec.volumes[1].configMap.optional
-          value: true
-      - equal:
-          path: spec.selector.matchLabels
-          value:
-            app.kubernetes.io/name: coredns-helm
-      - equal:
-          path: spec.template.metadata.labels.k8s-app
-          value: kube-dns
-      - equal:
-          path: spec.template.metadata.labels["app.kubernetes.io/name"]
-          value: coredns-helm
+      - matchRegex:
+          path: data.ladder
+          pattern: '"nodesToReplicas":\[\[1,1\],\[2,2\]\]'
+  - it: scopes Role permissions strictly to deployment/coredns
+    values:
+      - ../values-site-a.yaml
+    documentSelector:
+      path: kind
+      value: Role
+    asserts:
+      - contains:
+          path: rules
+          content:
+            apiGroups: ["apps"]
+            resources: ["deployments", "deployments/scale"]
+            resourceNames: ["coredns"]
+            verbs: ["get", "update", "patch"]
