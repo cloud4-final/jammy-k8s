@@ -244,8 +244,8 @@ migrate:
 # env REPLAY_TARGETS (comma-separated A ingest base URLs), REPLAY_LEASE_HOLDER
 # (Site A's lease holder), LEASE_TABLE and AWS_REGION, and keysSecret: a Secret whose key
 # REPLAY_HMAC_KEYS holds {"replay": "<secret>"}, the same key Site A ingest
-# mounts as INGEST_REPLAY_KEYS_FILE. AWS credentials for the read-only lease
-# check come from global.existingSecret, as for the dispatcher.
+# mounts as INGEST_REPLAY_KEYS_FILE. The read-only lease check uses either the
+# optional credentials in global.existingSecret or the Job's own Roles Anywhere profile.
 replayer:
   enabled: false
   image: "" # Optional Job-only version or digest override.
@@ -259,6 +259,19 @@ replayer:
   env:
     REPLAY_STREAM: raw-b
     REPLAY_RATE_PER_SECOND: "5"
+  aws:
+    rolesAnywhere:
+      enabled: false
+      image: "" # Replayer image with the credential helper, pinned by digest.
+      region: ""
+      profile: jammy-replayer
+      trustAnchorArn: ""
+      profileArn: ""
+      roleArn: ""
+      certSecretName: jammy-replayer-b-cert
+      helperPath: /usr/local/bin/aws_signing_helper
+      configMountPath: /etc/jammy/aws
+      certMountPath: /etc/jammy/aws-cert
 
 portalWeb:
   enabled: false
