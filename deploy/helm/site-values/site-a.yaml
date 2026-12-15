@@ -71,6 +71,9 @@ dispatcher:
 
 ingest:
   impl: go
+  instanceSpread: true
+  nodeSelector:
+    jammy.io/role: app
   jetstream:
     replicas: 3
     maxAge: 6h
@@ -82,20 +85,18 @@ ingest:
       maxAge: 168h
       maxBytes: 1GiB
   env:
-    NATS_DONT_RANDOMIZE: "true"
+    NATS_DONT_RANDOMIZE: "false"
   instances:
     - name: a1
       stream: raw-a1
-      natsUrlSecretKey: NATS_URL_A1
-      nodeSelector:
+      preferredNodeSelector:
         jammy.io/ingest-instance: a1
       service:
         type: NodePort
         nodePort: 31801
     - name: a2
       stream: raw-a2
-      natsUrlSecretKey: NATS_URL_A2
-      nodeSelector:
+      preferredNodeSelector:
         jammy.io/ingest-instance: a2
       service:
         type: NodePort
@@ -117,16 +118,17 @@ processor:
 archiver:
   impl: go
   replicas: 1
+  instanceSpread: true
   nodeSelector:
-    role: ingest
+    jammy.io/role: app
   instances:
     - name: a1
       stream: raw-a1
-      nodeSelector:
+      preferredNodeSelector:
         jammy.io/ingest-instance: a1
     - name: a2
       stream: raw-a2
-      nodeSelector:
+      preferredNodeSelector:
         jammy.io/ingest-instance: a2
 
 portal-publisher:

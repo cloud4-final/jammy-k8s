@@ -86,9 +86,9 @@ tests:
         documentIndex: 1
       - contains:
           path: spec.template.spec.containers[0].env
-          content: {name: NATS_DONT_RANDOMIZE, value: "true"}
+          content: {name: NATS_DONT_RANDOMIZE, value: "false"}
         documentIndex: 0
       - contains:
           path: spec.template.spec.containers[0].env
-          content: {name: NATS_DONT_RANDOMIZE, value: "true"}
+          content: {name: NATS_DONT_RANDOMIZE, value: "false"}
         documentIndex: 1

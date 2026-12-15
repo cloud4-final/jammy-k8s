@@ -109,6 +109,7 @@
         {"$ref": "#/definitions/pipelineApp"},
         {
           "properties": {
+            "instanceSpread": {"type": "boolean"},
             "image": {"type": "string"},
             "replayKeysSecret": {"type": "string"},
             "jetstream": {
@@ -144,6 +145,7 @@
         {"$ref": "#/definitions/pipelineApp"},
         {
           "properties": {
+            "instanceSpread": {"type": "boolean"},
             "secondary": {"$ref": "#/definitions/archiverSecondary"},
             "aws": {
               "type": "object",
@@ -303,6 +305,7 @@
         "natsUrlSecretKey": {"type": "string", "minLength": 1},
         "replayKeysSecret": {"type": "string"},
         "nodeSelector": {"type": "object", "additionalProperties": {"type": "string"}},
+        "preferredNodeSelector": {"type": "object", "additionalProperties": {"type": "string"}},
         "env": {"type": "object"},
         "service": {"$ref": "#/definitions/service"}
       }
@@ -313,7 +316,8 @@
       "properties": {
         "name": {"type": "string", "pattern": "^[a-z0-9]([a-z0-9-]*[a-z0-9])?$", "maxLength": 40},
         "stream": {"type": "string", "pattern": "^[^.,* >/[:space:]]+$"},
-        "nodeSelector": {"type": "object", "additionalProperties": {"type": "string"}}
+        "nodeSelector": {"type": "object", "additionalProperties": {"type": "string"}},
+        "preferredNodeSelector": {"type": "object", "additionalProperties": {"type": "string"}}
       }
     },
     "service": {

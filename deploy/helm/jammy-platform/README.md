@@ -52,7 +52,9 @@ ingest:
   env: {JS_MAX_BYTES: 7GiB}
 ```
 
-`values-split.yaml` reads each ingest instance's `NATS_URL` from `NATS_URL_A1` or `NATS_URL_A2` in `global.existingSecret` and sets `NATS_DONT_RANDOMIZE: "true"` on ingest only. List the instance's preferred NATS server first and the peers after it for failover. Processor, archiver, dispatcher and `evt-relay` keep the shared `NATS_URL` with random server order.
+`site-a.yaml` runs every service, including both ingest instances, on the shared 3-server `NATS_URL` with `NATS_DONT_RANDOMIZE: "false"` on ingest (random server order). Ingest and archiver use `nodeSelector: {jammy.io/role: app}`, a preferred `nodeAffinity` to `jammy.io/ingest-instance: a1` or `a2`, and a preferred `podAntiAffinity` per service (`instanceSpread: true`). A failed instance node moves its pods to another `jammy.io/role=app` node such as `app-main`. The pods do not move back when the node returns, and both instances can share one node because the rules are preferred.
+
+`values-split.yaml` is the only profile that still reads each ingest instance's `NATS_URL` from `NATS_URL_A1` or `NATS_URL_A2` in `global.existingSecret` and sets `NATS_DONT_RANDOMIZE: "true"` on ingest only. List the instance's preferred NATS server first and the peers after it for failover. Processor, archiver, dispatcher and `evt-relay` keep the shared `NATS_URL` with random server order.
 
 Each R3 stream is stored on every NATS server. With two ingest instances, keep `2×JS_MAX_BYTES + 2×QUARANTINE_MAX_BYTES` well below the per-server `max_storage`. Otherwise stream creation fails and ingest stays not ready.
 
@@ -165,7 +167,7 @@ Open `http://127.0.0.1:8080` and sign in with an account from `DASHBOARD_USERS`.
 
 Both `ingest-a1` and `ingest-a2` use `strategy: Recreate`. Setting `ingest.replayKeysSecret` rolls both Pods at the same time and interrupts intake. Roll out `jammy-replay-signing` one instance at a time:
 
-1. Verify with `helm template` and `diff -u` that only `ingest-a1` changes when `replayKeysSecret` is set on the `a1` entry alone:
+1. Verify with `helm template` and `diff -u` that only `ingest-a1` changes when `replayKeysSecret` is set on the `a1` entry alone. Helm replaces the whole `ingest.instances` list, so the snippet repeats every field of the two entries in `site-a.yaml` and adds only `replayKeysSecret`:
 
 ```sh
 diff -u \
@@ -183,15 +185,19 @@ ingest:
   instances:
     - name: a1
       stream: raw-a1
-      natsUrlSecretKey: NATS_URL_A1
       replayKeysSecret: jammy-replay-signing
-      nodeSelector: {jammy.io/ingest-instance: a1}
-      service: {type: NodePort, nodePort: 31801}
+      preferredNodeSelector:
+        jammy.io/ingest-instance: a1
+      service:
+        type: NodePort
+        nodePort: 31801
     - name: a2
       stream: raw-a2
-      natsUrlSecretKey: NATS_URL_A2
-      nodeSelector: {jammy.io/ingest-instance: a2}
-      service: {type: NodePort, nodePort: 31802}
+      preferredNodeSelector:
+        jammy.io/ingest-instance: a2
+      service:
+        type: NodePort
+        nodePort: 31802
 EOF
 ) \
     --set siteAResources.enabled=false \
@@ -204,7 +210,7 @@ EOF
 Expected diff (only `ingest-a1` receives `INGEST_REPLAY_KEYS_FILE`, the `replay-keys` `volumeMount`, and the `replay-keys` `volume`):
 
 ```diff
-@@ -1489,6 +1489,8 @@
+@@ -1542,6 +1542,8 @@
                value: "1800MiB"
              - name: HTTP_PORT
                value: "8080"
@@ -213,8 +219,8 @@ Expected diff (only `ingest-a1` receives `INGEST_REPLAY_KEYS_FILE`, the `replay-
              - name: INGEST_STREAM
                value: "raw-a1"
              - name: JS_DISCARD
-@@ -1520,9 +1522,15 @@
-                   key: NATS_URL_A1
+@@ -1573,9 +1575,15 @@
+                   key: NATS_URL
            volumeMounts:
              - {name: tmp, mountPath: /tmp}
 +            - {name: replay-keys, mountPath: /var/run/jammy/replay, readOnly: true}

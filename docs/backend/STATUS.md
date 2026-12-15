@@ -65,7 +65,7 @@ vmagent는 `jammy-obs`의 VictoriaMetrics에 바로 보냅니다(relay 없음). 
 | 대상 | Site A | Site B | 설정 위치 |
 | --- | --- | --- | --- |
 | PostgreSQL | `db-main`, `db-a1`, `db-a2` (다중 호스트 DSN, `target_session_attrs=read-write`) | `db-b2` | Secret `DATABASE_URL` |
-| NATS JetStream | `js-main`, `js-a1`, `js-a2` | `js-b1` | Secret `NATS_URL`, A는 `NATS_URL_A1`, `NATS_URL_A2`도 |
+| NATS JetStream | `js-main`, `js-a1`, `js-a2` | `js-b1` | Secret `NATS_URL` (3 서버, site-a ingest도 사용, `NATS_DONT_RANDOMIZE=false`). `NATS_URL_A1`, `NATS_URL_A2`는 `values-split.yaml`만 사용 |
 | Garage (S3) | `s3-main`, bucket 자격 증명 Secret `jammy-meter-s3` | 사용 안 함 | values `global.s3.endpoint` |
 | `jammy-load` gateway (:8080) | `dispatcher`가 제어 명령 전송 | 같음 (replica 0) | values `dispatcher.env.PLANT_GATEWAY_URL` |
 | `jammy-obs` (Tailscale) | metrics, logs 수신 | 같음 | monitoring values `obs.metricsURL`, `alloyLogs.endpoint` |
