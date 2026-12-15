@@ -48,16 +48,9 @@ spec:
           tolerationSeconds: {{ .Values.tolerationSeconds }}
       topologySpreadConstraints:
         - maxSkew: 1
-          topologyKey: jammy.io/host
-          whenUnsatisfiable: ScheduleAnyway
-          matchLabelKeys:
-            - pod-template-hash
-          labelSelector:
-            matchLabels:
-              k8s-app: kube-dns
-        - maxSkew: 1
           topologyKey: kubernetes.io/hostname
-          whenUnsatisfiable: ScheduleAnyway
+          whenUnsatisfiable: DoNotSchedule
+          nodeTaintsPolicy: Honor
           matchLabelKeys:
             - pod-template-hash
           labelSelector:
