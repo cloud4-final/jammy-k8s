@@ -273,7 +273,7 @@
       "properties": {
         "enabled": {"type": "boolean"},
         "replicas": {"type": "integer", "minimum": 0},
-        "spread": {"type": "boolean"}, "spreadWhenUnsatisfiable": {"enum": ["ScheduleAnyway", "DoNotSchedule"]}, "spreadNodeTaintsPolicy": {"enum": ["Honor", "Ignore"]},
+        "spread": {"type": "boolean"}, "spreadTopologyKey": {"type": "string", "minLength": 1}, "spreadWhenUnsatisfiable": {"enum": ["ScheduleAnyway", "DoNotSchedule"]}, "spreadNodeTaintsPolicy": {"enum": ["Honor", "Ignore"]},
         "priorityClassName": {"type": "string", "enum": ["", "jammy-control", "jammy-data"]},
         "resources": {"type": "object"},
         "nodeSelector": {"type": "object", "additionalProperties": {"type": "string"}},
@@ -303,6 +303,7 @@
         "name": {"type": "string", "pattern": "^[a-z0-9]([a-z0-9-]*[a-z0-9])?$", "maxLength": 40},
         "stream": {"type": "string", "pattern": "^[^.,* >/[:space:]]+$"},
         "natsUrlSecretKey": {"type": "string", "minLength": 1},
+        "replayKeysSecret": {"type": "string"},
         "nodeSelector": {"type": "object", "additionalProperties": {"type": "string"}},
         "preferredNodeSelector": {"type": "object", "additionalProperties": {"type": "string"}},
         "env": {"type": "object"},

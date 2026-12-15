@@ -50,6 +50,7 @@ operator-dashboard:
   replicas: 2
   spread: true
   spreadWhenUnsatisfiable: DoNotSchedule
+  spreadNodeTaintsPolicy: Honor
   service: {type: NodePort, nodePort: 30081}
   nodeSelector:
     role: ingest

@@ -91,7 +91,7 @@ tests:
           path: spec.template.spec.topologySpreadConstraints[0].matchLabelKeys
       - notExists:
           path: spec.template.spec.affinity
-  - it: Site A requires hostname spread for the dashboard and DR app placement
+  - it: Site A uses soft jammy.io/host spread for replicated HA apps
     values:
       - ../../site-values/site-a.yaml
     set:
@@ -171,6 +171,7 @@ tests:
               whenUnsatisfiable: DoNotSchedule
               matchLabelKeys:
                 - pod-template-hash
+              nodeTaintsPolicy: Honor
               labelSelector:
                 matchLabels:
                   app.kubernetes.io/name: jammy-platform

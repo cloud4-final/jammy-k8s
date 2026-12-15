@@ -139,3 +139,154 @@ tests:
                     jammy.io/service: archiver-go
       - notExists:
           path: spec.template.spec.affinity.nodeAffinity.requiredDuringSchedulingIgnoredDuringExecution
+  - it: a1-only replay key keeps preferred node, ingest a1
+    template: deployment-ingest.yaml
+    documentIndex: 0
+    set:
+      ingest.instances:
+        - name: a1
+          stream: raw-a1
+          natsUrlSecretKey: NATS_URL_A1
+          replayKeysSecret: replay-a1
+          nodeSelector: {}
+          preferredNodeSelector: {jammy.io/ingest-instance: a1}
+          service: {type: NodePort, nodePort: 31801}
+        - name: a2
+          stream: raw-a2
+          natsUrlSecretKey: NATS_URL_A2
+          nodeSelector: {}
+          preferredNodeSelector: {jammy.io/ingest-instance: a2}
+          service: {type: NodePort, nodePort: 31802}
+    asserts:
+      - contains:
+          path: spec.template.spec.volumes
+          content:
+            name: replay-keys
+            secret:
+              secretName: replay-a1
+              items: [{key: REPLAY_HMAC_KEYS, path: keys.json}]
+      - equal:
+          path: spec.template.spec.affinity.nodeAffinity.preferredDuringSchedulingIgnoredDuringExecution[0].preference.matchExpressions[0].values
+          value: [a1]
+  - it: a1-only replay key keeps preferred node, ingest a2
+    template: deployment-ingest.yaml
+    documentIndex: 1
+    set:
+      ingest.instances:
+        - name: a1
+          stream: raw-a1
+          natsUrlSecretKey: NATS_URL_A1
+          replayKeysSecret: replay-a1
+          nodeSelector: {}
+          preferredNodeSelector: {jammy.io/ingest-instance: a1}
+          service: {type: NodePort, nodePort: 31801}
+        - name: a2
+          stream: raw-a2
+          natsUrlSecretKey: NATS_URL_A2
+          nodeSelector: {}
+          preferredNodeSelector: {jammy.io/ingest-instance: a2}
+          service: {type: NodePort, nodePort: 31802}
+    asserts:
+      - notContains:
+          path: spec.template.spec.volumes
+          content: {name: replay-keys}
+          any: true
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          content: {name: INGEST_REPLAY_KEYS_FILE}
+          any: true
+      - equal:
+          path: spec.template.spec.affinity.nodeAffinity.preferredDuringSchedulingIgnoredDuringExecution[0].preference.matchExpressions[0].values
+          value: [a2]
+  - it: common replay key keeps preferred node, ingest a1
+    template: deployment-ingest.yaml
+    documentIndex: 0
+    set:
+      ingest.replayKeysSecret: replay-common
+    asserts:
+      - contains:
+          path: spec.template.spec.volumes
+          content:
+            name: replay-keys
+            secret:
+              secretName: replay-common
+              items: [{key: REPLAY_HMAC_KEYS, path: keys.json}]
+      - equal:
+          path: spec.template.spec.affinity.nodeAffinity.preferredDuringSchedulingIgnoredDuringExecution[0].preference.matchExpressions[0].values
+          value: [a1]
+  - it: common replay key keeps preferred node, ingest a2
+    template: deployment-ingest.yaml
+    documentIndex: 1
+    set:
+      ingest.replayKeysSecret: replay-common
+    asserts:
+      - contains:
+          path: spec.template.spec.volumes
+          content:
+            name: replay-keys
+            secret:
+              secretName: replay-common
+              items: [{key: REPLAY_HMAC_KEYS, path: keys.json}]
+      - equal:
+          path: spec.template.spec.affinity.nodeAffinity.preferredDuringSchedulingIgnoredDuringExecution[0].preference.matchExpressions[0].values
+          value: [a2]
+  - it: a1 replay key overrides common and keeps preferred node, ingest a1
+    template: deployment-ingest.yaml
+    documentIndex: 0
+    set:
+      ingest.replayKeysSecret: replay-common
+      ingest.instances:
+        - name: a1
+          stream: raw-a1
+          natsUrlSecretKey: NATS_URL_A1
+          replayKeysSecret: replay-a1
+          nodeSelector: {}
+          preferredNodeSelector: {jammy.io/ingest-instance: a1}
+          service: {type: NodePort, nodePort: 31801}
+        - name: a2
+          stream: raw-a2
+          natsUrlSecretKey: NATS_URL_A2
+          nodeSelector: {}
+          preferredNodeSelector: {jammy.io/ingest-instance: a2}
+          service: {type: NodePort, nodePort: 31802}
+    asserts:
+      - contains:
+          path: spec.template.spec.volumes
+          content:
+            name: replay-keys
+            secret:
+              secretName: replay-a1
+              items: [{key: REPLAY_HMAC_KEYS, path: keys.json}]
+      - equal:
+          path: spec.template.spec.affinity.nodeAffinity.preferredDuringSchedulingIgnoredDuringExecution[0].preference.matchExpressions[0].values
+          value: [a1]
+  - it: a1 replay key overrides common and keeps preferred node, ingest a2
+    template: deployment-ingest.yaml
+    documentIndex: 1
+    set:
+      ingest.replayKeysSecret: replay-common
+      ingest.instances:
+        - name: a1
+          stream: raw-a1
+          natsUrlSecretKey: NATS_URL_A1
+          replayKeysSecret: replay-a1
+          nodeSelector: {}
+          preferredNodeSelector: {jammy.io/ingest-instance: a1}
+          service: {type: NodePort, nodePort: 31801}
+        - name: a2
+          stream: raw-a2
+          natsUrlSecretKey: NATS_URL_A2
+          nodeSelector: {}
+          preferredNodeSelector: {jammy.io/ingest-instance: a2}
+          service: {type: NodePort, nodePort: 31802}
+    asserts:
+      - contains:
+          path: spec.template.spec.volumes
+          content:
+            name: replay-keys
+            secret:
+              secretName: replay-common
+              items: [{key: REPLAY_HMAC_KEYS, path: keys.json}]
+      - equal:
+          path: spec.template.spec.affinity.nodeAffinity.preferredDuringSchedulingIgnoredDuringExecution[0].preference.matchExpressions[0].values
+          value: [a2]

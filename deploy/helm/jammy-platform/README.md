@@ -148,6 +148,114 @@ kubectl -n jammy port-forward svc/jammy-platform-operator-dashboard 8080:8080
 
 Open `http://127.0.0.1:8080` and sign in with an account from `DASHBOARD_USERS`. The ranking view is populated by a dispatcher running in `ranking` mode.
 
+## Staged ingest replay key rollout
+
+Both `ingest-a1` and `ingest-a2` use `strategy: Recreate`. Setting `ingest.replayKeysSecret` rolls both Pods at the same time and interrupts intake. Roll out `jammy-replay-signing` one instance at a time:
+
+1. Verify with `helm template` and `diff -u` that only `ingest-a1` changes when `replayKeysSecret` is set on the `a1` entry alone:
+
+```sh
+diff -u \
+  <(helm template jammy-platform deploy/helm/jammy-platform \
+    -f deploy/helm/site-values/site-a.yaml \
+    --set siteAResources.enabled=false \
+    --set global.image.tag=0.1.0-1234567 \
+    --set global.existingSecret=jammy-platform-secrets \
+    --set global.s3.endpoint=http://s3-main:3900 \
+    --set dispatcher.env.PLANT_GATEWAY_URL=http://jammy-load:8080) \
+  <(helm template jammy-platform deploy/helm/jammy-platform \
+    -f deploy/helm/site-values/site-a.yaml \
+    -f <(cat <<'EOF'
+ingest:
+  instances:
+    - name: a1
+      stream: raw-a1
+      natsUrlSecretKey: NATS_URL_A1
+      replayKeysSecret: jammy-replay-signing
+      nodeSelector: {jammy.io/ingest-instance: a1}
+      service: {type: NodePort, nodePort: 31801}
+    - name: a2
+      stream: raw-a2
+      natsUrlSecretKey: NATS_URL_A2
+      nodeSelector: {jammy.io/ingest-instance: a2}
+      service: {type: NodePort, nodePort: 31802}
+EOF
+) \
+    --set siteAResources.enabled=false \
+    --set global.image.tag=0.1.0-1234567 \
+    --set global.existingSecret=jammy-platform-secrets \
+    --set global.s3.endpoint=http://s3-main:3900 \
+    --set dispatcher.env.PLANT_GATEWAY_URL=http://jammy-load:8080)
+```
+
+Expected diff (only `ingest-a1` receives `INGEST_REPLAY_KEYS_FILE`, the `replay-keys` `volumeMount`, and the `replay-keys` `volume`):
+
+```diff
+@@ -1489,6 +1489,8 @@
+               value: "1800MiB"
+             - name: HTTP_PORT
+               value: "8080"
++            - name: INGEST_REPLAY_KEYS_FILE
++              value: "/var/run/jammy/replay/keys.json"
+             - name: INGEST_STREAM
+               value: "raw-a1"
+             - name: JS_DISCARD
+@@ -1520,9 +1522,15 @@
+                   key: NATS_URL_A1
+           volumeMounts:
+             - {name: tmp, mountPath: /tmp}
++            - {name: replay-keys, mountPath: /var/run/jammy/replay, readOnly: true}
+       volumes:
+         - name: tmp
+           emptyDir: {}
++        - name: replay-keys
++          secret:
++            secretName: "jammy-replay-signing"
++            items:
++              - {key: REPLAY_HMAC_KEYS, path: keys.json}
+```
+
+2. Apply `replayKeysSecret: jammy-replay-signing` to `ingest.instances[0]` (`a1`) only and run `helm upgrade`.
+3. Wait for `deploy/jammy-platform-ingest-a1` to become `Ready` and verify the mount without printing any secret contents:
+
+```sh
+kubectl -n jammy get deploy/jammy-platform-ingest-a1 -o jsonpath='{.spec.template.spec.volumes[?(@.name=="replay-keys")].secret.secretName}{"\n"}'
+kubectl -n jammy exec deploy/jammy-platform-ingest-a1 -- test -s /var/run/jammy/replay/keys.json
+```
+
+Confirm sustained HTTP `202` responses on `ingest-a1` (for example via ingest access logs or `jammy_ingest_http_requests_total` / `202` status metrics) while `ingest-a2` continues serving uninterrupted.
+4. Apply `replayKeysSecret: jammy-replay-signing` to `ingest.instances[1]` (`a2`), run `helm upgrade`, wait for `deploy/jammy-platform-ingest-a2` to become `Ready`, and run the same mount check and sustained `202` check on `ingest-a2`.
+5. Optionally, once both instances are verified, move `replayKeysSecret: jammy-replay-signing` to the common `ingest.replayKeysSecret` field and remove the per-instance overrides (no Pod restart occurs because the rendered manifests are identical).
+
+### Replay key rollback
+
+Choose the procedure by where the key is set in the values file. Removing the key from an instance changes its pod template, so `helm upgrade` restarts that instance. With `Recreate`, intake on that instance stops until the new Pod is `Ready`. Both procedures use the example of rolling back `a1`. To roll back `a2`, swap `a1` and `a2`.
+
+**Before the common field is used (steps 2 to 4, per-instance keys)**
+
+1. Remove `replayKeysSecret` from the `a1` entry in `ingest.instances`. Leave the `a2` entry as it is.
+2. Run `helm upgrade`. Only `ingest-a1` returns to the unmounted state. `ingest-a2` does not restart.
+
+**After step 5 (common `ingest.replayKeysSecret` mounts both instances)**
+
+1. Remove the common `ingest.replayKeysSecret` value, and in the same edit set `replayKeysSecret: jammy-replay-signing` (the Secret name used before) on the `a2` entry:
+
+   ```yaml
+   ingest:
+     # replayKeysSecret is removed from this level
+     instances:
+       - name: a1
+         # no replayKeysSecret
+       - name: a2
+         replayKeysSecret: jammy-replay-signing
+   ```
+
+   The snippet shows only the keys that change. Keep every other field of each entry, because Helm replaces the whole `instances` list.
+
+2. Run `helm upgrade`. Only the `ingest-a1` mount disappears. `ingest-a2` renders the same as before and does not restart.
+
+Removing only the common value unmounts both instances and restarts both Pods at the same time.
+
 ## Install or render
 
 From the repository root, use the Site A values and private inputs from the [operating README](../../../README.md#jammy-platform-site-a). For a Site B install, use the [Site B values and arguments](../../../README.md#jammy-platform-site-b).
