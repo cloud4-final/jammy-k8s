@@ -109,6 +109,7 @@
         {"$ref": "#/definitions/pipelineApp"},
         {
           "properties": {
+            "instanceSpread": {"type": "boolean"},
             "image": {"type": "string"},
             "replayKeysSecret": {"type": "string"},
             "jetstream": {
@@ -144,6 +145,7 @@
         {"$ref": "#/definitions/pipelineApp"},
         {
           "properties": {
+            "instanceSpread": {"type": "boolean"},
             "secondary": {"$ref": "#/definitions/archiverSecondary"},
             "aws": {
               "type": "object",

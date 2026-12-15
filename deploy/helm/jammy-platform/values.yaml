@@ -121,6 +121,7 @@ ingest:
   replayKeysSecret: "" # Optional Secret with REPLAY_HMAC_KEYS for replay verification.
   replicas: 1
   spread: false
+  instanceSpread: false
   goMemLimit: 1800MiB
   jetstream:
     replicas: 1
@@ -162,6 +163,7 @@ archiver:
   impl: go
   replicas: 1
   spread: false
+  instanceSpread: false
   goMemLimit: 900MiB
   resources:
     requests: {cpu: 250m, memory: 256Mi}
