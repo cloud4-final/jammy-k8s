@@ -264,3 +264,35 @@ tests:
           path: spec.template.spec.containers[0].env
           content: {name: DATABASE_URL}
           any: true
+  - it: enables the lease gate and database secret for one instance only
+    set:
+      ingest.instances:
+        - name: a1
+          stream: raw-a1
+          env: {INGEST_LEASE_GATE: "true", INGEST_LEASE_GATE_SECONDS: "165"}
+        - name: a2
+          stream: raw-a2
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: INGEST_LEASE_GATE, value: "true"}
+        documentIndex: 0
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: DATABASE_URL
+            valueFrom:
+              secretKeyRef:
+                name: jammy-platform-test
+                key: DATABASE_URL
+        documentIndex: 0
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          content: {name: INGEST_LEASE_GATE}
+          any: true
+        documentIndex: 1
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          content: {name: DATABASE_URL}
+          any: true
+        documentIndex: 1

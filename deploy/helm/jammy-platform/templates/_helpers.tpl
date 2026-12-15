@@ -124,8 +124,9 @@ credential_process = {{ .helperPath }} credential-process --certificate {{ .cert
 {{- $capabilities := include "jammy.serviceCapabilities" $svc | fromJson -}}
 {{- $pipeline := $capabilities.pipeline -}}
 {{- $jetstream := and $pipeline (eq $global.pipelineMode "jetstream") -}}
-{{- /* Ingest reads the site lease from the database only when its lease gate is on. */ -}}
-{{- $leaseGate := and (eq $svc "ingest") (eq (toString $app.env.INGEST_LEASE_GATE) "true") -}}
+{{- /* Ingest reads the site lease from the database only when its lease gate is on. instances[].env overrides ingest.env per instance. */ -}}
+{{- $mergedEnv := mergeOverwrite (deepCopy $app.env) (default dict .instanceEnv) -}}
+{{- $leaseGate := and (eq $svc "ingest") (eq (toString $mergedEnv.INGEST_LEASE_GATE) "true") -}}
 {{- $database := or $capabilities.database (and $pipeline (not $jetstream)) $leaseGate -}}
 {{- $s3 := $capabilities.s3 -}}
 {{- $archiveAws := and (eq $svc "archiver") (eq (toString $global.archive.store) "aws") -}}
@@ -161,7 +162,7 @@ credential_process = {{ .helperPath }} credential-process --certificate {{ .cert
 {{- end }}
 {{- $httpPort := include "jammy.httpPort" . -}}
 {{- $adminPort := include "jammy.adminPort" . -}}
-{{- $env := deepCopy $app.env -}}
+{{- $env := deepCopy $mergedEnv -}}
 {{- if $awsRolesAnywhere -}}
   {{- range $key := list "AWS_ACCESS_KEY_ID" "AWS_SECRET_ACCESS_KEY" "AWS_SESSION_TOKEN" "AWS_ROLE_ARN" "AWS_WEB_IDENTITY_TOKEN_FILE" "AWS_CONTAINER_CREDENTIALS_RELATIVE_URI" "AWS_CONTAINER_CREDENTIALS_FULL_URI" -}}
     {{- if hasKey $env $key -}}
