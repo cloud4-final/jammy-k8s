@@ -157,6 +157,15 @@ tests:
             key: kubernetes.io/hostname
             operator: In
             values: [app-a1, app-a2]
+      - equal:
+          path: spec.template.spec.topologySpreadConstraints[0].topologyKey
+          value: kubernetes.io/hostname
+      - equal:
+          path: spec.template.spec.topologySpreadConstraints[0].maxSkew
+          value: 1
+      - equal:
+          path: spec.template.spec.topologySpreadConstraints[0].whenUnsatisfiable
+          value: DoNotSchedule
       - contains:
           path: spec.template.spec.containers[0].env
           content:
@@ -596,3 +605,13 @@ tests:
       - matchRegex:
           path: data["scrape.yml"]
           pattern: 'target: "airflow-b1"'
+
+  - it: scrapes at 15s globally to match the 30s dedup window
+    template: configmap-scrape.yaml
+    asserts:
+      - matchRegex:
+          path: data["scrape.yml"]
+          pattern: 'global:\n\s+scrape_interval: 15s\n'
+      - notMatchRegex:
+          path: data["scrape.yml"]
+          pattern: 'scrape_interval: 5s'
