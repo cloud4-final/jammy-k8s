@@ -1,24 +1,24 @@
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: {{ include "coredns.deploymentName" . }}
+  name: {{ include "coredns-autoscaler.name" . }}
   namespace: {{ .Release.Namespace }}
   labels:
-    {{- include "coredns.labels" . | nindent 4 }}
+    {{- include "coredns-autoscaler.labels" . | nindent 4 }}
 spec:
   replicas: 1
   revisionHistoryLimit: 3
   selector:
     matchLabels:
-      app.kubernetes.io/name: {{ include "coredns.deploymentName" . }}
+      app.kubernetes.io/name: {{ include "coredns-autoscaler.name" . }}
   template:
     metadata:
       annotations:
         checksum/config: {{ .Values.ladder | toJson | sha256sum | quote }}
       labels:
-        {{- include "coredns.labels" . | nindent 8 }}
+        {{- include "coredns-autoscaler.labels" . | nindent 8 }}
     spec:
-      serviceAccountName: {{ include "coredns.deploymentName" . }}
+      serviceAccountName: {{ include "coredns-autoscaler.name" . }}
       priorityClassName: {{ .Values.priorityClassName }}
       nodeSelector:
         kubernetes.io/os: linux
@@ -43,9 +43,8 @@ spec:
           command:
             - /cluster-proportional-autoscaler
             - --namespace={{ .Release.Namespace }}
-            - --configmap={{ include "coredns.deploymentName" . }}
+            - --configmap={{ include "coredns-autoscaler.name" . }}
             - --target={{ .Values.target }}
-            - --default-params={"linear":{"coresPerReplica":0,"nodesPerReplica":0,"min":1,"max":2,"preventSinglePointFailure":true}}
             - --poll-period-seconds={{ .Values.pollPeriodSeconds }}
             - --logtostderr=true
             - --v=2

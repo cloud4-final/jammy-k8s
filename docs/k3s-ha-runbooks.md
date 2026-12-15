@@ -96,7 +96,7 @@ kubectl label node cp-main app-main cp-a1 app-a1 cp-a2 app-a2 jammy.io/host-
 
 ## 3. CoreDNS 2복제본 유지 Runbook (내장 `Deployment/coredns` + `coredns-autoscaler`)
 
-k3s 내장 `Deployment/coredns` 하나만 유지한 채 `deploy/coredns` 차트(`cluster-proportional-autoscaler`)를 설치해 `replicas: 2`를 지속적으로 유지한다.
+k3s 내장 `Deployment/coredns` 하나만 유지한 채 `deploy/coredns-autoscaler` 차트(`cluster-proportional-autoscaler`)를 설치해 `replicas: 2`를 지속적으로 유지한다.
 내장 `coredns`의 `topologySpreadConstraints`는 `kubernetes.io/hostname` `DoNotSchedule`(노드 단위 강제)과 `topology.kubernetes.io/zone` `ScheduleAnyway`(물리 서버 단위 선호)다. 따라서 서로 다른 Kubernetes 노드(VM) 2곳 분산은 강제되지만, 서로 다른 물리 서버 분산은 **best-effort**이며 보장되지 않는다. 같은 물리 서버의 `cp-*`와 `app-*` VM에 함께 배치될 수 있으므로 설치 후 배치를 반드시 확인한다(§3c).
 `coredns-autoscaler`는 replica 수만 조정하며 배치 정책은 바꾸지 않는다. 물리 서버 분산을 강제하려면 k3s addon `Deployment/coredns`의 constraint를 바꿔야 하는데, 이는 이 변경의 범위가 아니다.
 k3s 설정 변경이나 재시작은 필요 없다. k3s가 애드온 매니페스트를 재적용해 `replicas: 1`로 되돌려도 `coredns-autoscaler`(10초 주기)가 `2`로 복구한다. 재시작 시 실제 동작과 복구 시간은 §3e 실측 결과를 따른다.
@@ -148,7 +148,7 @@ kubectl -n default wait --for=condition=Ready pod/dns-probe --timeout=60s
 ### c. 설치: `coredns-autoscaler` 배포 및 배치 확인
 
 ```sh
-helm install coredns-autoscaler deploy/coredns -n kube-system -f deploy/coredns/values-site-a.yaml --wait
+helm install coredns-autoscaler deploy/coredns-autoscaler -n kube-system --wait
 kubectl -n kube-system rollout status deploy/coredns --timeout=60s
 kubectl -n kube-system get pods -l k8s-app=kube-dns -o wide
 kubectl get nodes -L topology.kubernetes.io/zone

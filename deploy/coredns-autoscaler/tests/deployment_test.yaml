@@ -5,8 +5,6 @@ templates:
   - rbac.yaml
 tests:
   - it: renders coredns-autoscaler targeting deployment/coredns with 2-replica ladder
-    values:
-      - ../values-site-a.yaml
     documentSelector:
       path: kind
       value: Deployment
@@ -24,8 +22,6 @@ tests:
           path: spec.template.spec.containers[0].command
           content: --configmap=coredns-autoscaler
   - it: configures ConfigMap ladder for 2 replicas when nodes >= 2
-    values:
-      - ../values-site-a.yaml
     documentSelector:
       path: kind
       value: ConfigMap
@@ -34,8 +30,6 @@ tests:
           path: data.ladder
           pattern: '"nodesToReplicas":\[\[1,1\],\[2,2\]\]'
   - it: scopes Role permissions strictly to deployment/coredns
-    values:
-      - ../values-site-a.yaml
     documentSelector:
       path: kind
       value: Role
@@ -47,3 +41,11 @@ tests:
             resources: ["deployments", "deployments/scale"]
             resourceNames: ["coredns"]
             verbs: ["get", "update", "patch"]
+  - it: passes no default-params so the ConfigMap ladder is the only scaling config
+    documentSelector:
+      path: kind
+      value: Deployment
+    asserts:
+      - lengthEqual:
+          path: spec.template.spec.containers[0].command
+          count: 7
