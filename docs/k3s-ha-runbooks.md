@@ -142,14 +142,17 @@ kubectl -n default run dns-probe \
 kubectl -n default wait --for=condition=Ready pod/dns-probe --timeout=60s
 ```
 
-### c. 설치: `coredns-autoscaler` 배포 및 2노드 분산 확인
+### c. 설치: `coredns-autoscaler` 배포 및 물리 본체(`zone`) 분산 확인
 
 ```sh
 helm install coredns-autoscaler deploy/coredns -n kube-system -f deploy/coredns/values-site-a.yaml --wait
 kubectl -n kube-system rollout status deploy/coredns --timeout=60s
 kubectl -n kube-system get pods -l k8s-app=kube-dns -o wide
+kubectl get nodes -L topology.kubernetes.io/zone
 kubectl -n kube-system get endpoints kube-dns
 ```
+
+> 두 `coredns` 파드가 서로 다른 `topology.kubernetes.io/zone`(`main` / `a1` / `a2`) 노드에 배치되었는지 확인한다. 만약 같은 물리 본체의 `cp-*`·`app-*`에 함께 뜬 경우 `kubectl -n kube-system rollout restart deploy/coredns`로 재배치한다.
 
 ### d. 프로브 확인 및 정리
 
