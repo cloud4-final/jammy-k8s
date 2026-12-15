@@ -1,0 +1,51 @@
+suite: alloy self metrics
+templates:
+  - alloy-logs.yaml
+release:
+  name: monitoring
+  namespace: monitoring
+tests:
+  - it: leaves self metrics out by default
+    template: alloy-logs.yaml
+    set:
+      alloyLogs.enabled: true
+    documentSelector:
+      path: metadata.name
+      value: alloy-logs-config
+    asserts:
+      - notMatchRegex:
+          path: data["config.alloy"]
+          pattern: 'prometheus.exporter.self'
+  - it: keeps the Alloy HTTP server on loopback when self metrics are on
+    template: alloy-logs.yaml
+    values:
+      - ../values-site-a.yaml
+    documentSelector:
+      path: kind
+      value: DaemonSet
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].args
+          content: --server.http.listen-addr=127.0.0.1:12345
+  - it: pushes only loki and alloy series to the site VM
+    template: alloy-logs.yaml
+    values:
+      - ../values-site-a.yaml
+    set:
+      obs.metricsURL: http://obs.example.invalid:8428/api/v1/write
+    documentSelector:
+      path: metadata.name
+      value: alloy-logs-config
+    asserts:
+      - matchRegex:
+          path: data["config.alloy"]
+          pattern: 'prometheus.exporter.self "alloy"'
+      - matchRegex:
+          path: data["config.alloy"]
+          pattern: 'regex\s+= "loki_.\*\|alloy_build_info\|alloy_resources_.\*\|up"'
+      - matchRegex:
+          path: data["config.alloy"]
+          pattern: 'url = "http://vm:8428/api/v1/write"'
+      - matchRegex:
+          path: data["config.alloy"]
+          pattern: 'url = "http://obs.example.invalid:8428/api/v1/write"'

@@ -2,6 +2,8 @@ site: jammy-a
 
 alloyLogs:
   enabled: true
+  selfMetrics:
+    enabled: true
   endpoint: http://jammy-main.example.invalid:9428/insert/loki/api/v1/push
 
 natsExporter:

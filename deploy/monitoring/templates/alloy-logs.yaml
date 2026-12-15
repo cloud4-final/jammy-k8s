@@ -88,6 +88,63 @@ data:
     }
     {{- end }}
 
+    {{- if .Values.alloyLogs.selfMetrics.enabled }}
+
+    prometheus.exporter.self "alloy" {}
+
+    discovery.relabel "alloy_self" {
+      targets = prometheus.exporter.self.alloy.targets
+
+      rule {
+        target_label = "job"
+        replacement  = "alloy"
+      }
+
+      rule {
+        target_label = "site"
+        replacement  = {{ .Values.site | quote }}
+      }
+
+      rule {
+        target_label = "node"
+        replacement  = sys.env("NODE_NAME")
+      }
+    }
+
+    prometheus.scrape "alloy_self" {
+      targets         = discovery.relabel.alloy_self.output
+      forward_to      = [prometheus.relabel.alloy_self.receiver]
+      scrape_interval = {{ .Values.alloyLogs.selfMetrics.scrapeInterval | quote }}
+    }
+
+    prometheus.relabel "alloy_self" {
+      forward_to = [prometheus.remote_write.alloy_self.receiver]
+
+      rule {
+        source_labels = ["__name__"]
+        regex         = {{ .Values.alloyLogs.selfMetrics.keepRegex | quote }}
+        action        = "keep"
+      }
+    }
+
+    prometheus.remote_write "alloy_self" {
+      external_labels = {
+        run_id = {{ .Values.externalLabels.run_id | quote }},
+        arm    = {{ .Values.externalLabels.arm | quote }},
+      }
+
+      endpoint {
+        url = "http://vm:8428/api/v1/write"
+      }
+      {{- if .Values.obs.metricsURL }}
+
+      endpoint {
+        url = {{ .Values.obs.metricsURL | quote }}
+      }
+      {{- end }}
+    }
+    {{- end }}
+
     loki.write "victorialogs" {
       endpoint {
         url = {{ .Values.alloyLogs.endpoint | quote }}
