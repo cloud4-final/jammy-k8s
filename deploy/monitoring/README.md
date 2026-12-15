@@ -85,3 +85,17 @@ helm template monitoring deploy/monitoring -n monitoring \
 The helm-unittest suite checks the service and job names, image tags, PVC count,
 Secret references, affinity and spread rules, external labels, remote write
 URLs, optional NodePort, and the Alloy DaemonSet.
+
+## Node recovery re-spread
+
+`nats-exporter` and `postgres-exporter` use `ScheduleAnyway` topology spread so
+that when one app node goes down, the replacement pod schedules onto the
+surviving node instead of staying `Pending`. After the downed node returns to
+`Ready`, run a rollout restart to re-spread one replica per node and verify pod
+placement:
+
+```sh
+kubectl -n monitoring rollout restart deploy/nats-exporter deploy/postgres-exporter
+kubectl -n monitoring get pod -l app.kubernetes.io/name=nats-exporter -o wide
+kubectl -n monitoring get pod -l app.kubernetes.io/name=postgres-exporter -o wide
+```
