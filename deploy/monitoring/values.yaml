@@ -47,6 +47,18 @@ postgresExporter:
   customQueries:
     enabled: false
 
+nodeExporter:
+  enabled: false
+  image: quay.io/prometheus/node-exporter:v1.7.0
+  port: 9100
+  collectors: [cpu, stat, softnet, netdev, pressure, schedstat, diskstats, meminfo, vmstat, netstat, tcpstat, conntrack, filesystem, loadavg]
+  netdevExclude: '^(lo|veth.*|cni.*|flannel.*)$'
+  filesystemExclude: '^/(dev|proc|run|sys|var/lib/kubelet|var/lib/rancher)($|/)'
+  vmstatFields: '^(oom_kill|pgpg|pswp|pg.*fault|pgscan_direct.*|pgsteal_direct.*|allocstall.*|pgscan_kswapd.*|pgsteal_kswapd.*).*'
+  netstatFields: '^(.*_(InErrors|InErrs)|Ip_Forwarding|Ip(6|Ext)_(InOctets|OutOctets)|Icmp6?_(InMsgs|OutMsgs)|TcpExt_(Listen.*|Syncookies.*|TCPSynRetrans|TCPTimeouts|TCPBacklogDrop|TCPRcvQDrop)|Tcp_(ActiveOpens|InSegs|OutSegs|OutRsts|PassiveOpens|RetransSegs|CurrEstab)|Udp6?_(InDatagrams|OutDatagrams|NoPorts|RcvbufErrors|SndbufErrors))$'
+  requests: {cpu: 10m, memory: 32Mi}
+  limits: {memory: 64Mi}
+
 dataVmExporter:
   targets: []
 
