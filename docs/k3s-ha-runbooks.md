@@ -100,14 +100,22 @@ k3s 내장 `Deployment/coredns` 하나만 유지한 채 `deploy/coredns-autoscal
 내장 `coredns`의 `topologySpreadConstraints`는 `kubernetes.io/hostname` `DoNotSchedule`(노드 단위 강제)과 `topology.kubernetes.io/zone` `ScheduleAnyway`(물리 서버 단위 선호)다. 따라서 서로 다른 Kubernetes 노드(VM) 2곳 분산은 강제되지만, 서로 다른 물리 서버 분산은 **best-effort**이며 보장되지 않는다. 같은 물리 서버의 `cp-*`와 `app-*` VM에 함께 배치될 수 있으므로 설치 후 배치를 반드시 확인한다(§3c).
 `coredns-autoscaler`는 replica 수만 조정하며 배치 정책은 바꾸지 않는다. 물리 서버 분산을 강제하려면 k3s addon `Deployment/coredns`의 constraint를 바꿔야 하는데, 이는 이 변경의 범위가 아니다.
 k3s 설정 변경이나 재시작은 필요 없다. k3s가 애드온 매니페스트를 재적용해 `replicas: 1`로 되돌려도 `coredns-autoscaler`(10초 주기)가 `2`로 복구한다. 재시작 시 실제 동작과 복구 시간은 §3e 실측 결과를 따른다.
-**중단 기준(Stop & Rollback Rule): 연속 DNS 프로브에서 조회 실패가 5초를 초과하면 즉시 원복한다.**
+**중단 기준(Stop & Rollback Rule): 어느 한 프로브에서 `FAIL`이 2회 연속 출력되면 즉시 원복한다.** 프로브 1회 주기는 최대 3초(UDP `+time=1` + TCP `+time=1` + `sleep 1`)이므로, 장애 발생 후 두 번째 `FAIL`이 로그에 찍히기까지 최악 약 6초가 걸리고 여기에 로그 확인 지연이 더해진다. 두 프로브 로그를 `kubectl logs -f`로 계속 지켜본다.
 
-> **사전 준비 참고:** `cp-main`에는 `helm`이 설치되어 있지 않을 수 있으므로 로컬/운영 머신(`kubeconfig` 연결)에서 실행한다.
+### 사전 준비
+
+- 클러스터: k3s `v1.37.2+k3s1` 이상 (`kubectl get nodes -o wide`의 `VERSION` 열 확인).
+- 운영 머신: `helm` v3.x, `kubectl`, 이 저장소 체크아웃. `cp-main`에는 `helm`이 없으므로 `cp-main`에서 실행하지 않는다.
+- kubeconfig 확보 (내용을 화면에 출력하거나 저장소·채팅·로그에 남기지 않는다):
+  1. `cp-main`의 `/etc/rancher/k3s/k3s.yaml`(root 소유)을 `scp`/`rsync` 등 SSH 보안 채널로 운영 머신의 `~/.kube/jammy-site-a.yaml`로 복사한다 (`sudo` 필요 시 `cp-main`에서 임시 읽기 가능 사본을 만들고 전송 직후 삭제한다).
+  2. 복사본의 `server:` 값 `https://127.0.0.1:6443`를 `cp-main`의 접근 가능한 주소(`https://<cp-main 주소>:6443`)로 편집한다.
+  3. `chmod 600 ~/.kube/jammy-site-a.yaml` 후 `export KUBECONFIG=~/.kube/jammy-site-a.yaml`.
+  4. `kubectl get nodes`로 6개 노드(`cp-main`, `cp-a1`, `cp-a2`, `app-main`, `app-a1`, `app-a2`)가 보이는지 확인한다.
 
 ### a. 사전 점검 및 물리 서버 `zone` 라벨 부여
 
 ```sh
-helm version
+helm version --short
 kubectl -n kube-system get deploy/coredns svc/kube-dns endpoints/kube-dns -o wide
 # 기존 zone 라벨 값을 먼저 기록한다 (--overwrite가 덮어쓰므로 롤백 시 이 값으로 복원)
 kubectl get nodes -L topology.kubernetes.io/zone
@@ -117,14 +125,15 @@ kubectl label node cp-a1 app-a1 topology.kubernetes.io/zone=a1 --overwrite
 kubectl label node cp-a2 app-a2 topology.kubernetes.io/zone=a2 --overwrite
 ```
 
-### b. 연속 DNS 프로브 시작 (UDP·TCP 기대 IP `10.43.0.1` 검증)
+### b. 연속 DNS 프로브 시작 (서로 다른 두 노드, UDP·TCP 기대 IP `10.43.0.1` 검증)
 
 ```sh
 EXPECTED_IP=$(kubectl -n default get svc kubernetes -o jsonpath='{.spec.clusterIP}')
-kubectl -n default run dns-probe \
+for PROBE in "dns-probe-1 app-a1" "dns-probe-2 app-a2"; do set -- $PROBE
+kubectl -n default run $1 \
   --image=registry.k8s.io/e2e-test-images/agnhost:2.45 \
   --restart=Never \
-  --overrides='{"spec":{"nodeSelector":{"kubernetes.io/hostname":"app-a1"}}}' \
+  --overrides='{"spec":{"nodeSelector":{"kubernetes.io/hostname":"'$2'"}}}' \
   --command -- sh -c "
     total=0; fail=0
     echo \"PROBE_START \$(date -u +%Y-%m-%dT%H:%M:%SZ)\"
@@ -142,8 +151,13 @@ kubectl -n default run dns-probe \
       fi
       sleep 1
     done"
-kubectl -n default wait --for=condition=Ready pod/dns-probe --timeout=60s
+done
+kubectl -n default wait --for=condition=Ready pod/dns-probe-1 pod/dns-probe-2 --timeout=60s
 ```
+
+- 프로브는 `dig`가 포함된 `agnhost:2.45`(alpine + `bind-tools`)를 사용하며, 실행 전 `kubectl -n default exec dns-probe-1 -- dig -v`로 확인한다.
+- 프로브 노드(`app-a1`, `app-a2`)는 현재 `coredns` 파드가 없고 재시작 대상이 아닌 노드로 고른다. `kubectl -n kube-system get pod -l k8s-app=kube-dns -o wide`로 확인해 겹치면 다른 `app-*` 노드로 바꾼다.
+- 조회가 성공(OK)으로 세어지려면 `dig` 종료 코드 0, `status: NOERROR`, 답변 A 레코드가 기대 IP일 때만 해당한다. 응답이 `NOERROR`여도 답변이 비어 있거나 틀리면 `FAIL`이다.
 
 ### c. 설치: `coredns-autoscaler` 배포 및 배치 확인
 
@@ -175,8 +189,9 @@ kubectl -n kube-system get pod -l k8s-app=kube-dns -o wide
 ### d. 프로브 확인 및 정리
 
 ```sh
-kubectl -n default logs dns-probe --tail=30
-kubectl -n default delete pod dns-probe
+kubectl -n default logs dns-probe-1 --tail=30
+kubectl -n default logs dns-probe-2 --tail=30
+kubectl -n default delete pod dns-probe-1 dns-probe-2
 ```
 
 ### e. k3d 리허설 실측 결과
