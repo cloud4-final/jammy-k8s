@@ -135,11 +135,23 @@ data:
 
       endpoint {
         url = "http://vm:8428/api/v1/write"
+
+        queue_config {
+          capacity             = 1000
+          max_shards           = 1
+          max_samples_per_send = 500
+        }
       }
       {{- if .Values.obs.metricsURL }}
 
       endpoint {
         url = {{ .Values.obs.metricsURL | quote }}
+
+        queue_config {
+          capacity             = 1000
+          max_shards           = 1
+          max_samples_per_send = 500
+        }
       }
       {{- end }}
     }

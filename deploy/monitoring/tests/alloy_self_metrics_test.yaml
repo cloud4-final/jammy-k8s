@@ -27,7 +27,7 @@ tests:
       - contains:
           path: spec.template.spec.containers[0].args
           content: --server.http.listen-addr=127.0.0.1:12345
-  - it: pushes only loki and alloy series to the site VM
+  - it: pushes filtered series to the site VM and the hub with bounded queues
     template: alloy-logs.yaml
     values:
       - ../values-site-a.yaml
@@ -49,3 +49,17 @@ tests:
       - matchRegex:
           path: data["config.alloy"]
           pattern: 'url = "http://obs.example.invalid:8428/api/v1/write"'
+      - matchRegex:
+          path: data["config.alloy"]
+          pattern: 'max_shards\s+= 1'
+  - it: pushes only to the site VM when obs.metricsURL is empty
+    template: alloy-logs.yaml
+    values:
+      - ../values-site-a.yaml
+    documentSelector:
+      path: metadata.name
+      value: alloy-logs-config
+    asserts:
+      - notMatchRegex:
+          path: data["config.alloy"]
+          pattern: ':8428/api/v1/write"\n\s+queue_config[^}]+}\s+}\s+endpoint'
