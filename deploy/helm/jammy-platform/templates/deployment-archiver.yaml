@@ -31,6 +31,6 @@
   {{- range .Values.archiver.instances }}
     {{- $selector := mergeOverwrite (deepCopy $.Values.archiver.nodeSelector) (default dict .nodeSelector) }}
 ---
-{{ include "jammy.workload" (dict "root" $ "service" "archiver" "component" (printf "archiver-%s" .name) "app" $.Values.archiver "stream" .stream "nodeSelector" $selector) }}
+{{ include "jammy.workload" (dict "root" $ "service" "archiver" "component" (printf "archiver-%s" .name) "app" $.Values.archiver "stream" .stream "nodeSelector" $selector "preferredNodeSelector" .preferredNodeSelector) }}
   {{- end }}
 {{- end }}

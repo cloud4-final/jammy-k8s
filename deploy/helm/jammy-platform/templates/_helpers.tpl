@@ -491,6 +491,31 @@ spec:
                 labelSelector:
                   matchLabels:
                     {{- include "jammy.selector" . | nindent 20 }}
+      {{- else if or .preferredNodeSelector $app.instanceSpread }}
+      affinity:
+        {{- with .preferredNodeSelector }}
+        nodeAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 100
+              preference:
+                matchExpressions:
+                  {{- range $k, $v := . }}
+                  - key: {{ $k | quote }}
+                    operator: In
+                    values:
+                      - {{ $v | quote }}
+                  {{- end }}
+        {{- end }}
+        {{- if $app.instanceSpread }}
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 100
+              podAffinityTerm:
+                topologyKey: kubernetes.io/hostname
+                labelSelector:
+                  matchLabels:
+                    jammy.io/service: {{ $image | quote }}
+        {{- end }}
       {{- end }}
       containers:
         - name: {{ $svc }}
