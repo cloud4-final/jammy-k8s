@@ -52,7 +52,9 @@ ingest:
   env: {JS_MAX_BYTES: 7GiB}
 ```
 
-`values-split.yaml` reads each ingest instance's `NATS_URL` from `NATS_URL_A1` or `NATS_URL_A2` in `global.existingSecret` and sets `NATS_DONT_RANDOMIZE: "true"` on ingest only. List the instance's preferred NATS server first and the peers after it for failover. Processor, archiver, dispatcher and `evt-relay` keep the shared `NATS_URL` with random server order.
+`site-a.yaml` runs every service, including both ingest instances, on the shared 3-server `NATS_URL` with `NATS_DONT_RANDOMIZE: "false"` on ingest (random server order). Ingest and archiver use `nodeSelector: {jammy.io/role: app}`, a preferred `nodeAffinity` to `jammy.io/ingest-instance: a1` or `a2`, and a preferred `podAntiAffinity` per service (`instanceSpread: true`). A failed instance node moves its pods to another `jammy.io/role=app` node such as `app-main`. The pods do not move back when the node returns, and both instances can share one node because the rules are preferred.
+
+`values-split.yaml` is the only profile that still reads each ingest instance's `NATS_URL` from `NATS_URL_A1` or `NATS_URL_A2` in `global.existingSecret` and sets `NATS_DONT_RANDOMIZE: "true"` on ingest only. List the instance's preferred NATS server first and the peers after it for failover. Processor, archiver, dispatcher and `evt-relay` keep the shared `NATS_URL` with random server order.
 
 Each R3 stream is stored on every NATS server. With two ingest instances, keep `2×JS_MAX_BYTES + 2×QUARANTINE_MAX_BYTES` well below the per-server `max_storage`. Otherwise stream creation fails and ingest stays not ready.
 
