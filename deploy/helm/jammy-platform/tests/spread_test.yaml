@@ -87,10 +87,8 @@ tests:
       - equal:
           path: spec.template.spec.topologySpreadConstraints[0].whenUnsatisfiable
           value: ScheduleAnyway
-      - equal:
+      - notExists:
           path: spec.template.spec.topologySpreadConstraints[0].matchLabelKeys
-          value:
-            - pod-template-hash
       - notExists:
           path: spec.template.spec.affinity
   - it: Site A uses soft jammy.io/host spread for replicated HA apps
@@ -226,7 +224,5 @@ tests:
       - equal:
           path: spec.template.spec.topologySpreadConstraints[0].whenUnsatisfiable
           value: ScheduleAnyway
-      - equal:
+      - notExists:
           path: spec.template.spec.topologySpreadConstraints[0].matchLabelKeys
-          value:
-            - pod-template-hash
