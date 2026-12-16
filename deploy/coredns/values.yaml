@@ -1,0 +1,24 @@
+nameOverride: coredns-ha
+replicas: 3
+
+image:
+  repository: rancher/mirrored-coredns-coredns
+  tag: "1.14.7"
+  digest: sha256:7efd3c635b03efd68c4e8398fc45f0d993d0e9ab016f72c1cefb0fd6d01aa286
+  pullPolicy: IfNotPresent
+
+priorityClassName: system-cluster-critical
+tolerationSeconds: 30
+hostTopologyKey: jammy.io/host
+customConfigMap: coredns-custom
+nodeHostsConfigMap: coredns
+
+pdb:
+  maxUnavailable: 1
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 70Mi
+  limits:
+    memory: 170Mi

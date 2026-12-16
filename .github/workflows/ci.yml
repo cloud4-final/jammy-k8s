@@ -63,10 +63,11 @@ jobs:
           printf 'HELM_PLUGINS=%s\n' "$HELM_PLUGINS" >> "$GITHUB_ENV"
           go install github.com/yannh/kubeconform/cmd/kubeconform@v0.6.7
           printf '%s\n' "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
-      - name: Run helm unittest (jammy-platform & monitoring)
+      - name: Run helm unittest (jammy-platform, monitoring & coredns)
         run: |
           helm unittest deploy/helm/jammy-platform
           helm unittest deploy/monitoring
+          helm unittest deploy/coredns
       - name: Lint and schema-validate jammy-platform
         run: |
           set -euo pipefail
@@ -123,6 +124,19 @@ jobs:
             kubeconform -strict -summary -kubernetes-version 1.37.2 \
               -schema-location "$schema" "$tmp/$vf"
           done
+
+      - name: Lint and schema-validate coredns chart
+        run: |
+          set -euo pipefail
+          chart=deploy/coredns
+          schema='https://raw.githubusercontent.com/yannh/kubernetes-json-schema/0c4dd99d9873f7b4c2da24c008476f5841adbe2d/{{.NormalizedKubernetesVersion}}-standalone{{.StrictSuffix}}/{{.ResourceKind}}{{.KindSuffix}}.json'
+          tmp=$(mktemp -d)
+          trap 'rm -rf "$tmp"' EXIT
+
+          helm lint --strict "$chart"
+          helm template coredns "$chart" --namespace kube-system > "$tmp/coredns.yaml"
+          kubeconform -strict -summary -kubernetes-version 1.37.2 \
+            -schema-location "$schema" "$tmp/coredns.yaml"
 
   shellcheck:
     name: ShellCheck scripts

@@ -1,0 +1,6 @@
+apiVersion: v2
+name: coredns
+description: Self-managed CoreDNS Deployment that serves the existing kube-dns Service alongside or in place of the k3s built-in CoreDNS
+type: application
+version: 0.1.0
+appVersion: "1.14.7"
