@@ -56,6 +56,7 @@ global:
 
 siteAResources:
   enabled: false
+  meterTracingEnabled: false
   archiverEgress: {}
   processorEgress: {}
   caCertificate: ""

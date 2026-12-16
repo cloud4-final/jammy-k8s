@@ -275,6 +275,14 @@ Choose the procedure by where the key is set in the values file. Removing the ke
 
 Removing only the common value unmounts both instances and restarts both Pods at the same time.
 
+## Site A meter traces
+
+Layer `deploy/helm/site-values/site-a-meter-traces.yaml` after the normal Site A values and preserve the existing Site A egress and CA values. The `siteAResources.meterTracingEnabled` switch enables OTLP traces for `ingest-a1`, processor and both Site A archivers. It uses the monitoring Alloy OTLP service and parent-based 10% sampling. These workloads continue to write logs to stdout. Before scheduling a trial, confirm that the Alloy OTLP Service has Ready endpoints and that an approved Grafana account can query Tempo.
+
+Render the release against its current values before changing it. Expect rollouts for `ingest-a1`, processor and both archivers. The processor and archiver egress policies retain their existing rules and gain TCP 4317 only to Alloy pods in the configured monitoring namespace. During the trial, follow an existing test batch from ingest to consumer traces, then compare the DB processing receipt and Garage seal.
+
+Roll back to the Helm revision before the trial or explicitly set `siteAResources.meterTracingEnabled=false` using the current release values. Omitting the overlay can leave the flag set when starting from captured values. Confirm the affected deployments return to Ready, the OTLP-only egress entries are removed, and ingest acceptance and archive queue progress return to the previous baseline.
+
 ## Install or render
 
 From the repository root, use the Site A values and private inputs from the [operating README](../../../README.md#jammy-platform-site-a). For a Site B install, use the [Site B values and arguments](../../../README.md#jammy-platform-site-b).

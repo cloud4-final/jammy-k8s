@@ -1,6 +1,16 @@
 {{- $site := .Values.siteAResources -}}
+{{- if and $site.meterTracingEnabled (or (not $site.enabled) (ne .Values.global.siteId "jammy-a") (ne .Values.global.pipelineMode "jetstream")) -}}
+  {{- fail "siteAResources.meterTracingEnabled requires Site A JetStream and siteAResources.enabled" -}}
+{{- end -}}
 {{- if $site.enabled }}
 {{- range $component, $step := dict "archiver" "13" "processor" "12" }}
+{{- $policy := deepCopy (required (printf "siteAResources.%sEgress is required" $component) (index $site (printf "%sEgress" $component))) }}
+{{- if $site.meterTracingEnabled }}
+  {{- $namespace := required "global.monitoringNamespace is required for meter tracing" $.Values.global.monitoringNamespace }}
+  {{- $alloy := dict "namespaceSelector" (dict "matchLabels" (dict "kubernetes.io/metadata.name" $namespace)) "podSelector" (dict "matchLabels" (dict "app.kubernetes.io/name" "alloy-logs")) }}
+  {{- $otlp := dict "to" (list $alloy) "ports" (list (dict "protocol" "TCP" "port" 4317)) }}
+  {{- $_ := set $policy "egress" (append (default list $policy.egress) $otlp) }}
+{{- end }}
 ---
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
@@ -10,7 +20,7 @@ metadata:
   labels:
     jammy.io/step: {{ $step | quote }}
 spec:
-  {{- required (printf "siteAResources.%sEgress is required" $component) (index $site (printf "%sEgress" $component)) | toYaml | nindent 2 }}
+  {{- $policy | toYaml | nindent 2 }}
 {{- end }}
 ---
 apiVersion: v1

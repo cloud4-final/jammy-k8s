@@ -174,6 +174,12 @@ credential_process = {{ .helperPath }} credential-process --certificate {{ .cert
 {{- $httpPort := include "jammy.httpPort" . -}}
 {{- $adminPort := include "jammy.adminPort" . -}}
 {{- $env := deepCopy $mergedEnv -}}
+{{- if and $root.Values.siteAResources.meterTracingEnabled (or (eq .component "ingest-a1") (has $svc (list "processor" "archiver"))) -}}
+  {{- $_ := set $env "OTEL_EXPORTER_OTLP_ENDPOINT" (printf "http://alloy-otlp.%s.svc.cluster.local:4317" $global.monitoringNamespace) -}}
+  {{- $_ := set $env "OTEL_LOGS_EXPORTER" "none" -}}
+  {{- $_ := set $env "OTEL_TRACES_SAMPLER" "parentbased_traceidratio" -}}
+  {{- $_ := set $env "OTEL_TRACES_SAMPLER_ARG" "0.1" -}}
+{{- end -}}
 {{- if $awsRolesAnywhere -}}
   {{- range $key := list "AWS_ACCESS_KEY_ID" "AWS_SECRET_ACCESS_KEY" "AWS_SESSION_TOKEN" "AWS_ROLE_ARN" "AWS_WEB_IDENTITY_TOKEN_FILE" "AWS_CONTAINER_CREDENTIALS_RELATIVE_URI" "AWS_CONTAINER_CREDENTIALS_FULL_URI" -}}
     {{- if hasKey $env $key -}}
