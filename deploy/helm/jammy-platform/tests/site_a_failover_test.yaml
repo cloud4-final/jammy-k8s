@@ -85,7 +85,7 @@ tests:
               secretKeyRef:
                 name: jammy-platform-secrets
                 key: NATS_URL
-  - it: archiver a1 schedules on role app with preferred own node and anti-affinity
+  - it: archiver a1 schedules on role app with preferred own node and physical host spread
     template: deployment-archiver.yaml
     documentIndex: 0
     asserts:
@@ -101,18 +101,21 @@ tests:
                   - key: jammy.io/ingest-instance
                     operator: In
                     values: [a1]
+      - notExists:
+          path: spec.template.spec.affinity.podAntiAffinity
       - equal:
-          path: spec.template.spec.affinity.podAntiAffinity.preferredDuringSchedulingIgnoredDuringExecution
+          path: spec.template.spec.topologySpreadConstraints
           value:
-            - weight: 100
-              podAffinityTerm:
-                topologyKey: kubernetes.io/hostname
-                labelSelector:
-                  matchLabels:
-                    jammy.io/service: archiver-go
+            - maxSkew: 1
+              topologyKey: jammy.io/host
+              whenUnsatisfiable: DoNotSchedule
+              nodeTaintsPolicy: Honor
+              labelSelector:
+                matchLabels:
+                  jammy.io/service: archiver-go
       - notExists:
           path: spec.template.spec.affinity.nodeAffinity.requiredDuringSchedulingIgnoredDuringExecution
-  - it: archiver a2 schedules on role app with preferred own node and anti-affinity
+  - it: archiver a2 schedules on role app with preferred own node and physical host spread
     template: deployment-archiver.yaml
     documentIndex: 1
     asserts:
@@ -128,15 +131,18 @@ tests:
                   - key: jammy.io/ingest-instance
                     operator: In
                     values: [a2]
+      - notExists:
+          path: spec.template.spec.affinity.podAntiAffinity
       - equal:
-          path: spec.template.spec.affinity.podAntiAffinity.preferredDuringSchedulingIgnoredDuringExecution
+          path: spec.template.spec.topologySpreadConstraints
           value:
-            - weight: 100
-              podAffinityTerm:
-                topologyKey: kubernetes.io/hostname
-                labelSelector:
-                  matchLabels:
-                    jammy.io/service: archiver-go
+            - maxSkew: 1
+              topologyKey: jammy.io/host
+              whenUnsatisfiable: DoNotSchedule
+              nodeTaintsPolicy: Honor
+              labelSelector:
+                matchLabels:
+                  jammy.io/service: archiver-go
       - notExists:
           path: spec.template.spec.affinity.nodeAffinity.requiredDuringSchedulingIgnoredDuringExecution
   - it: a1-only replay key keeps preferred node, ingest a1
