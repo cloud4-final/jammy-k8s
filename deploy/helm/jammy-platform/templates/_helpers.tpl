@@ -483,7 +483,20 @@ spec:
       priorityClassName: {{ . }}
       {{- end }}
       terminationGracePeriodSeconds: {{ if $http }}35{{ else }}30{{ end }}
-      {{- if $app.spread }}
+      {{- $instanceSpreadTopologyKey := "" }}
+      {{- if and (eq $svc "archiver") .stream $app.instanceSpread }}
+        {{- $instanceSpreadTopologyKey = default "" $app.instanceSpreadTopologyKey }}
+      {{- end }}
+      {{- if $instanceSpreadTopologyKey }}
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: {{ $instanceSpreadTopologyKey | quote }}
+          whenUnsatisfiable: DoNotSchedule
+          nodeTaintsPolicy: Honor
+          labelSelector:
+            matchLabels:
+              jammy.io/service: {{ $image | quote }}
+      {{- else if $app.spread }}
       topologySpreadConstraints:
         - maxSkew: 1
           topologyKey: {{ default "kubernetes.io/hostname" $app.spreadTopologyKey }}
@@ -517,7 +530,7 @@ spec:
                 labelSelector:
                   matchLabels:
                     {{- include "jammy.selector" . | nindent 20 }}
-      {{- else if or .preferredNodeSelector $app.instanceSpread }}
+      {{- else if or .preferredNodeSelector (and $app.instanceSpread (not $instanceSpreadTopologyKey)) }}
       affinity:
         {{- with .preferredNodeSelector }}
         nodeAffinity:
@@ -532,7 +545,7 @@ spec:
                       - {{ $v | quote }}
                   {{- end }}
         {{- end }}
-        {{- if $app.instanceSpread }}
+        {{- if and $app.instanceSpread (not $instanceSpreadTopologyKey) }}
         podAntiAffinity:
           preferredDuringSchedulingIgnoredDuringExecution:
             - weight: 100

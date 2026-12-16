@@ -146,6 +146,7 @@
         {
           "properties": {
             "instanceSpread": {"type": "boolean"},
+            "instanceSpreadTopologyKey": {"type": "string", "minLength": 1},
             "secondary": {"$ref": "#/definitions/archiverSecondary"},
             "aws": {
               "type": "object",

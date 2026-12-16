@@ -52,7 +52,7 @@ ingest:
   env: {JS_MAX_BYTES: 7GiB}
 ```
 
-`site-a.yaml` runs every service, including both ingest instances, on the shared 3-server `NATS_URL` with `NATS_DONT_RANDOMIZE: "false"` on ingest (random server order). Ingest and archiver use `nodeSelector: {jammy.io/role: app}`, a preferred `nodeAffinity` to `jammy.io/ingest-instance: a1` or `a2`, and a preferred `podAntiAffinity` per service (`instanceSpread: true`). A failed instance node moves its pods to another `jammy.io/role=app` node such as `app-main`. The pods do not move back when the node returns, and both instances can share one node because the rules are preferred.
+`site-a.yaml` runs every service, including both ingest instances, on the shared 3-server `NATS_URL` with `NATS_DONT_RANDOMIZE: "false"` on ingest (random server order). Ingest and archiver use `nodeSelector: {jammy.io/role: app}` and prefer their own instance node. Ingest uses preferred pod anti-affinity. Archiver uses `DoNotSchedule` spread on `jammy.io/host` and counts both stream deployments together. Label all Site A app nodes before applying. If only one host remains eligible, both archivers can run there. Pods already running there stay in place when a host returns until rescheduled.
 
 `values-split.yaml` is the only profile that still reads each ingest instance's `NATS_URL` from `NATS_URL_A1` or `NATS_URL_A2` in `global.existingSecret` and sets `NATS_DONT_RANDOMIZE: "true"` on ingest only. List the instance's preferred NATS server first and the peers after it for failover. Processor, archiver, dispatcher and `evt-relay` keep the shared `NATS_URL` with random server order.
 

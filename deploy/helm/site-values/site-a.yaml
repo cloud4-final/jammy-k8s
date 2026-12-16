@@ -119,6 +119,7 @@ archiver:
   impl: go
   replicas: 1
   instanceSpread: true
+  instanceSpreadTopologyKey: jammy.io/host
   nodeSelector:
     jammy.io/role: app
   instances:
