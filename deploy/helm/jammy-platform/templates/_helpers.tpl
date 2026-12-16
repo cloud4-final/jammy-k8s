@@ -120,10 +120,11 @@ tolerations:
 {{- index $services . | toJson -}}
 {{- end -}}
 
+{{- /* The secondary AWS helper needs public roots even when Garage sets AWS_CA_BUNDLE. */ -}}
 {{- define "jammy.dispatcherAwsConfig" -}}
 [{{ if eq .profile "default" }}default{{ else }}profile {{ .profile }}{{ end }}]
 region = {{ .region }}
-credential_process = {{ .helperPath }} credential-process --certificate {{ .certMountPath }}/tls.crt --private-key {{ .certMountPath }}/tls.key --trust-anchor-arn {{ .trustAnchorArn }} --profile-arn {{ .profileArn }} --role-arn {{ .roleArn }}
+credential_process = {{ if .useSystemTrust }}AWS_CA_BUNDLE= {{ end }}{{ .helperPath }} credential-process --certificate {{ .certMountPath }}/tls.crt --private-key {{ .certMountPath }}/tls.key --trust-anchor-arn {{ .trustAnchorArn }} --profile-arn {{ .profileArn }} --role-arn {{ .roleArn }}
 {{- end -}}
 
 {{- define "jammy.workload" -}}
@@ -475,7 +476,7 @@ spec:
         jammy.io/port: {{ $adminPort | quote }}
         checksum/config: {{ include "jammy.configData" $root | sha256sum }}
         {{- if $awsRolesAnywhere }}
-        checksum/{{ $svc }}-aws-config: {{ include "jammy.dispatcherAwsConfig" $roles | sha256sum }}
+        checksum/{{ $svc }}-aws-config: {{ include "jammy.dispatcherAwsConfig" (merge (dict "useSystemTrust" $dualWrite) $roles) | sha256sum }}
         {{- end }}
     spec:
       {{- include "jammy.podSettings" (merge (dict "stageDir" $stageDir "tolerations" $tolerations "serviceAccount" $serviceAccount "awsRolesAnywhere" $awsRolesAnywhere) .) | nindent 6 }}
