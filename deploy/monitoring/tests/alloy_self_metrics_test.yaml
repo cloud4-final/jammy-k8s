@@ -29,7 +29,7 @@ tests:
           pattern: 'otelcol_\(receiver_\(accepted\|refused\)\|exporter_\(sent\|send_failed\)\)_spans_total'
       - matchRegex:
           path: data["config.alloy"]
-          pattern: 'prometheus_remote_storage_\(samples_failed\|samples_dropped\|retried_samples\)_total'
+          pattern: 'prometheus_remote_storage_\(samples_failed\|samples_dropped\|samples_retried\)_total'
   - it: keeps the Alloy HTTP server on loopback when self metrics are on
     template: alloy-logs.yaml
     values:
