@@ -16,6 +16,20 @@ tests:
       - notMatchRegex:
           path: data["config.alloy"]
           pattern: 'prometheus.exporter.self'
+  - it: keeps the OTLP trace and remote write health metrics
+    template: alloy-logs.yaml
+    values:
+      - ../values-site-a.yaml
+    documentSelector:
+      path: metadata.name
+      value: alloy-logs-config
+    asserts:
+      - matchRegex:
+          path: data["config.alloy"]
+          pattern: 'otelcol_\(receiver_\(accepted\|refused\)\|exporter_\(sent\|send_failed\)\)_spans_total'
+      - matchRegex:
+          path: data["config.alloy"]
+          pattern: 'prometheus_remote_storage_\(samples_failed\|samples_dropped\|retried_samples\)_total'
   - it: keeps the Alloy HTTP server on loopback when self metrics are on
     template: alloy-logs.yaml
     values:
@@ -42,7 +56,7 @@ tests:
           pattern: 'prometheus.exporter.self "alloy"'
       - matchRegex:
           path: data["config.alloy"]
-          pattern: 'regex\s+= "loki_.\*\|alloy_build_info\|alloy_resources_.\*\|up\|scrape_samples_scraped"'
+          pattern: 'regex\s+= "loki_.\*\|alloy_build_info\|alloy_resources_.\*\|up\|scrape_samples_scraped\|otelcol_'
       - matchRegex:
           path: data["config.alloy"]
           pattern: 'url = "http://vm:8428/api/v1/write"'
