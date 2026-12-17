@@ -1,0 +1,4 @@
+# Site A only. Layer after site-a.yaml and keep the existing Site A resource values.
+# Requires alloyOtlp.enabled in the monitoring release and an approved Tempo read path.
+siteAResources:
+  meterTracingEnabled: true

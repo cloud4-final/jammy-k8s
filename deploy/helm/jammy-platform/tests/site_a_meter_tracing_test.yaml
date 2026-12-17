@@ -1,0 +1,110 @@
+suite: Site A meter tracing
+templates:
+  - deployment-app.yaml
+  - deployment-ingest.yaml
+  - deployment-archiver.yaml
+  - site-a-resources.yaml
+values:
+  - ../../site-values/site-a.yaml
+  - site-a-resources-values.yaml
+set:
+  global.image.tag: 0.1.0-1234567
+  global.s3.endpoint: https://s3.test.invalid
+  dispatcher.env.PLANT_GATEWAY_URL: http://gateway.test.invalid:8080
+tests:
+  - it: enables tracing only on the selected meter workloads
+    values:
+      - ../../site-values/site-a-meter-traces.yaml
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: OTEL_EXPORTER_OTLP_ENDPOINT, value: "http://alloy-otlp.monitoring.svc.cluster.local:4317"}
+        template: deployment-ingest.yaml
+        documentSelector:
+          path: metadata.labels["app.kubernetes.io/component"]
+          value: ingest-a1
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          content: {name: OTEL_EXPORTER_OTLP_ENDPOINT, value: "http://alloy-otlp.monitoring.svc.cluster.local:4317"}
+        template: deployment-ingest.yaml
+        documentSelector:
+          path: metadata.labels["app.kubernetes.io/component"]
+          value: ingest-a2
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: OTEL_TRACES_SAMPLER_ARG, value: "0.1"}
+        template: deployment-app.yaml
+        documentSelector:
+          path: metadata.labels["app.kubernetes.io/component"]
+          value: processor
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: OTEL_LOGS_EXPORTER, value: "none"}
+        template: deployment-archiver.yaml
+        documentSelector:
+          path: metadata.labels["app.kubernetes.io/component"]
+          value: archiver-a1
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: OTEL_TRACES_SAMPLER, value: "parentbased_traceidratio"}
+        template: deployment-archiver.yaml
+        documentSelector:
+          path: metadata.labels["app.kubernetes.io/component"]
+          value: archiver-a2
+  - it: keeps existing egress and adds only the Alloy namespace and pod selector on TCP 4317
+    template: site-a-resources.yaml
+    values:
+      - ../../site-values/site-a-meter-traces.yaml
+    set:
+      global.monitoringNamespace: trace-test
+    asserts:
+      - equal:
+          path: spec.egress[0].ports[0].port
+          value: 5432
+        documentSelector:
+          path: metadata.name
+          value: jammy-egress-processor
+      - equal:
+          path: spec.egress[1]
+          value: &alloyEgress
+            ports: [{port: 4317, protocol: TCP}]
+            to:
+              - namespaceSelector:
+                  matchLabels: {kubernetes.io/metadata.name: trace-test}
+                podSelector:
+                  matchLabels: {app.kubernetes.io/name: alloy-logs}
+        documentSelector:
+          path: metadata.name
+          value: jammy-egress-processor
+      - equal:
+          path: spec.egress[2]
+          value: *alloyEgress
+        documentSelector:
+          path: metadata.name
+          value: jammy-egress-archiver
+  - it: removes the tracing egress when explicitly disabled for rollback
+    template: site-a-resources.yaml
+    values:
+      - ../../site-values/site-a-meter-traces.yaml
+    set:
+      siteAResources.meterTracingEnabled: false
+    asserts:
+      - notExists:
+          path: spec.egress[1]
+        documentSelector:
+          path: metadata.name
+          value: jammy-egress-processor
+      - notExists:
+          path: spec.egress[2]
+        documentSelector:
+          path: metadata.name
+          value: jammy-egress-archiver
+  - it: rejects the overlay on a non Site A release
+    template: site-a-resources.yaml
+    values:
+      - ../../site-values/site-a-meter-traces.yaml
+    set:
+      global.siteId: jammy-b
+    asserts:
+      - failedTemplate:
+          errorMessage: siteAResources.meterTracingEnabled requires Site A JetStream and siteAResources.enabled
