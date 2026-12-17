@@ -82,7 +82,7 @@ alloyLogs:
   selfMetrics:
     enabled: false
     scrapeInterval: 30s
-    keepRegex: 'loki_.*|alloy_build_info|alloy_resources_.*|up|scrape_samples_scraped'
+    keepRegex: 'loki_.*|alloy_build_info|alloy_resources_.*|up|scrape_samples_scraped|otelcol_(receiver_(accepted|refused)|exporter_(sent|send_failed))_spans_total|prometheus_remote_storage_(samples_failed|samples_dropped|samples_retried)_total'
 
 # OTLP gRPC trace relay in the alloy-logs DaemonSet (needs alloyLogs.enabled).
 # Apps send to alloy-otlp.<namespace>.svc:4317; alloy forwards traces only to Tempo.
