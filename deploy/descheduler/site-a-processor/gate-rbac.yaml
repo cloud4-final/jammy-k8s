@@ -1,0 +1,30 @@
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: site-a-processor-recovery-gate
+  namespace: jammy
+rules:
+  - apiGroups: [apps]
+    resources: [deployments]
+    resourceNames: [jammy-platform-processor]
+    verbs: [get]
+  - apiGroups: [autoscaling]
+    resources: [horizontalpodautoscalers]
+    verbs: [list]
+  - apiGroups: [keda.sh]
+    resources: [scaledobjects]
+    verbs: [list]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: site-a-processor-recovery-gate
+  namespace: jammy
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: site-a-processor-recovery-gate
+subjects:
+  - kind: ServiceAccount
+    name: site-a-processor-rebalance
+    namespace: jammy
