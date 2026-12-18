@@ -7,11 +7,11 @@ for tool in docker k3d kubectl helm jq python3; do
 done
 docker info >/dev/null
 
-dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+dir=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)
 out=${1:?Supply a new local evidence directory}
 umask 077
 mkdir "$out"
-out=$(CDPATH= cd -- "$out" && pwd)
+out=$(CDPATH='' cd -- "$out" && pwd)
 credentials=$(mktemp -d "${TMPDIR:-/tmp}/jammy-rebalance.XXXXXXXX")
 cluster="jammy-rebalance-$(basename "$credentials" | sed 's/.*\.//' | tr '[:upper:]' '[:lower:]')"
 export KUBECONFIG="$credentials/kubeconfig"
@@ -142,7 +142,7 @@ fi
 kubectl -n jammy logs job/replace-one > "$out/replacement.log"
 test "$(grep -c '"Evicted pod"' "$out/replacement.log")" -eq 1
 
-for attempt in $(seq 1 60); do
+for _ in $(seq 1 60); do
     snapshot > "$out/after.json"
     if jq -e '
         [.items[] | select(.metadata.deletionTimestamp == null)
