@@ -60,14 +60,14 @@ tests:
       - equal:
           path: spec.template.spec.volumes[?(@.name == "archiver-aws-cert")].secret.secretName
           value: jammy-archiver-a-cert
-  - it: uses the archiver-specific role in the credential process
+  - it: uses system trust only for the secondary AWS credential process
     template: aws-config.yaml
     asserts:
       - hasDocuments:
           count: 1
       - matchRegex:
           path: data.config
-          pattern: 'credential_process = .* --role-arn arn:aws:iam::000000000000:role/jammy-archiver-a'
+          pattern: 'credential_process = AWS_CA_BUNDLE= /usr/local/bin/aws_signing_helper credential-process .* --role-arn arn:aws:iam::000000000000:role/jammy-archiver-a'
   - it: requires the explicit Garage endpoint
     template: deployment-archiver.yaml
     set:
