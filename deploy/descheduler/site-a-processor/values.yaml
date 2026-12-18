@@ -1,0 +1,54 @@
+kind: CronJob
+fullnameOverride: site-a-processor-rebalance
+schedule: "*/2 * * * *"
+suspend: true
+startingDeadlineSeconds: 60
+activeDeadlineSeconds: 60
+successfulJobsHistoryLimit: 2
+failedJobsHistoryLimit: 2
+
+image:
+  tag: v0.37.0
+
+rbac:
+  create: false
+serviceAccount:
+  create: true
+  name: site-a-processor-rebalance
+
+cmdOptions:
+  dry-run: true
+
+deschedulerPolicy:
+  maxNoOfPodsToEvictTotal: 1
+  nodeSelector: "jammy.io/role=app,kubernetes.io/hostname in (app-main,app-a1,app-a2)"
+  profiles:
+    - name: site-a-processor
+      pluginConfig:
+        - name: DefaultEvictor
+          args:
+            nodeFit: true
+            minReplicas: 4
+            minPodAge: 10m
+            # The optional gate verifies the exact PDB via the API. In 0.37.0
+            # the plugin's PodsWithoutPDB lister can report a false negative.
+            podProtections:
+              extraEnabled:
+                - PodsWithPVC
+        - name: RemovePodsViolatingTopologySpreadConstraint
+          args:
+            namespaces:
+              include:
+                - jammy
+            labelSelector:
+              matchLabels:
+                app.kubernetes.io/name: jammy-platform
+                app.kubernetes.io/instance: jammy-platform
+                app.kubernetes.io/component: processor
+            constraints:
+              - DoNotSchedule
+            topologyBalanceNodeFit: true
+      plugins:
+        balance:
+          enabled:
+            - RemovePodsViolatingTopologySpreadConstraint
