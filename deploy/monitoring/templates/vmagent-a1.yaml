@@ -1,4 +1,5 @@
 {{- $obs := .Values.obs | default dict -}}
+{{- $fluxScrape := .Values.fluxScrape | default dict -}}
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -16,9 +17,15 @@ spec:
       app.kubernetes.io/name: {{ .Values.vmagent.names.a1 }}
   template:
     metadata:
-      {{- if or .Values.postgresExporter.primaryNode .Values.postgresExporter.replicaTargets }}
+      {{- $postgresTargets := or .Values.postgresExporter.primaryNode .Values.postgresExporter.replicaTargets }}
+      {{- if or $postgresTargets $fluxScrape.enabled }}
       annotations:
+        {{- if $postgresTargets }}
         checksum/postgres-targets: {{ .Values.postgresExporter | toJson | sha256sum | quote }}
+        {{- end }}
+        {{- if $fluxScrape.enabled }}
+        checksum/flux-scrape: {{ $fluxScrape | toJson | sha256sum | quote }}
+        {{- end }}
       {{- end }}
       labels:
         app: vmagent

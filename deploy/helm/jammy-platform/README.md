@@ -285,7 +285,7 @@ Roll back to the Helm revision before the trial or explicitly set `siteAResource
 
 ## Install or render
 
-From the repository root, use the Site A values and private inputs from the [operating README](../../../README.md#jammy-platform-site-a). For a Site B install, use the [Site B values and arguments](../../../README.md#jammy-platform-site-b).
+This section is for a new install only. Flux manages the running sites; change them as described in the [operating README](../../../README.md#배포-명령). From the repository root, use the values in `deploy/helm/site-values/` and the private inputs listed in the [operating README](../../../README.md#클러스터-접근-kubeconfig).
 
 ```sh
 helm upgrade --install jammy-platform deploy/helm/jammy-platform --namespace jammy \

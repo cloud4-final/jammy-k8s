@@ -1,10 +1,10 @@
 # Monitoring Flux 운영 런북
 
-Site A와 Site B에서 `monitoring/monitoring` Helm 릴리스를 Flux로 관리하거나 수동 운영으로 복구하는 절차다. 컨트롤러는 Flux v2.10.2, helm-controller v1.7.3이고 수동 조작은 Helm v4.3.2 client-side apply를 사용한다. 모든 명령에 대상 kubeconfig와 context를 명시한다.
+Site A와 Site B에서 `monitoring/monitoring` Helm 릴리스를 Flux로 관리하거나 수동 운영으로 복구하는 절차다. 이 문서는 `monitoring`만 다룬다. `jammy-platform`의 배포와 롤백은 [README](../README.md#배포-명령)를, 거점 전환은 [Flux 거점 전환 문서](flux-site-failover.md)를 본다. 두 거점의 인수는 끝났고 현행 `main`의 HelmRelease는 `suspend: false`다. 컨트롤러는 Flux v2.10.2, helm-controller v1.7.3이고 수동 조작은 Helm v4.3.2 client-side apply를 사용한다. 모든 명령에 대상 kubeconfig와 context를 명시한다.
 
 ## 사이트별 설치와 기존 릴리스 인수
 
-[실행 스크립트](flux-monitoring/live/README.md)를 사용한다. Site B 복구 검증 후 Site A로 넘어간다. L1 시작 마감은 B 05:15 KST, A 06:00 KST이며 사이트별 예산은 복구를 포함해 40분이다. B kubeconfig는 `~/.kube/site-b/kubeconfig`, A는 `~/jammy-handover-secrets/site-A-kubeconfig.yaml`이다.
+이 절과 L4는 Flux가 없는 release를 처음 인수할 때의 절차다. 승인 SHA의 HelmRelease는 `suspend: true`다. 현재 `flux-system`은 `jammy-platform`도 관리하므로 운영 cluster에 이 스크립트를 다시 실행하지 않는다. L4의 컨트롤러 축소와 `flux uninstall`은 `jammy-platform` 자동 배포까지 멈춘다. [실행 스크립트](flux-monitoring/live/README.md)를 사용한다. Site B 복구 검증 후 Site A로 넘어간다. B kubeconfig는 `~/.kube/site-b/kubeconfig`, A는 `~/jammy-handover-secrets/site-A-kubeconfig.yaml`이다.
 
 - **L0**. 승인 SHA `0cbf28580ee3f73f919f8500764fcb306283ddbe`에서 chart 기본값, site overlay, 복호화된 site 값 순서로 렌더한다. 기존 manifest와 YAML 객체 단위로 일치해야 한다. 기존 Helm 상태가 deployed이고, Flux inventory가 비어 있고, live 객체 27개와 Running·Ready Pod의 UID 및 컨테이너별 restartCount 기록이 있어야 L1을 시작한다.
 - **L1**. 컨트롤러·CRD와 동기화 객체를 순서대로 적용한다. 네 컨트롤러 Available, GitRepository Ready 및 commit 일치, Kustomization Ready, HelmRelease suspended, Helm history 동일을 확인한다.
@@ -20,13 +20,28 @@ Site A와 Site B에서 `monitoring/monitoring` Helm 릴리스를 Flux로 관리�
 
 ## 일상 중지·재개, break-glass, 재구축
 
-- **일시 중지**. Kustomization을 먼저 suspend하고 HelmRelease를 suspend한다. 두 spec의 true와 in-flight 작업 완료를 확인한다. 현행 Git의 HelmRelease는 `suspend: true`이므로 실험 L2에서는 Kustomization을 중지한 채 HelmRelease만 resume한다.
-- **Break-glass**. 중지 확인 후 Helm 현재 revision과 manifest를 저장한다. 수동 `helm-v4.3.2 upgrade` 또는 `helm-v4.3.2 rollback`에 `--server-side=false --wait=watcher`를 명시한다. 동일한 chart와 값을 Git에 반영하고 리뷰를 거쳐 source revision을 확인한 뒤 Kustomization을 resume한다. Kustomization 적용 후 HelmRelease spec을 다시 확인하고 필요시 HelmRelease를 resume한다. 상시 GitOps로 전환할 때는 승인된 Git 변경으로 `spec.suspend: false`를 관리한다.
-- **flux-system 재구축**. Helm storage와 릴리스 상태를 먼저 점검한다. 승인된 source SHA, 기존 site age 키, exported 컨트롤러와 sync 리소스로 L1을 재실행하고 Helm history가 유지되는지 확인한다. 안전하게 제거할 때는 L4 순서를 사용한다. 실행 중인 HelmRelease를 둔 채 `flux-system` namespace 삭제부터 시작하면 finalizer와 in-flight 작업 상태를 안정적으로 확인하기 어렵다.
-- **age 키 교체**. 새 site 공개 recipient를 `.sops.yaml`에 추가하고 admin 및 기존 site recipient도 유지한 상태로 `sops updatekeys`를 실행한다. 새 키로 복호화를 검증한다. 사이트 `sops-age` Secret의 `age.agekey`를 새 키로 교체해 reconcile하고 Kustomization Ready·Helm 상태를 확인한 뒤 이전 recipient를 제거하고 다시 `sops updatekeys`를 실행한다. 개인 키는 mode 600 파일로 보관한다.
-- **GitHub 장애**. `flux get sources git`과 source-controller 이벤트에서 fetch 실패를 확인한다. 기존 워크로드와 Helm 상태를 확인하고 새 배포를 보류한다. GitHub 복구 뒤 승인된 SHA와 마지막 배포 상태를 비교한다.
-- **DR**. Site B는 자체 GitRepository와 HelmRelease로 선언 상태를 적용한다. 트래픽과 데이터의 DR 전환은 Flux와 독립적으로 수행한다.
-- **실패 구분**. SOPS 복호화 오류는 Secret 이름·키 이름·recipient부터 확인한다. 최초 인수에 실패했을 때는 Helm history에서 복구 가능한 CLI revision을 찾고 위 break-glass 순서로 수동 rollback한다. 후속 배포 실패는 `upgrade.remediation`의 결과와 마지막 deployed revision을 확인한다. chart template을 변경할 때는 `Chart.yaml` 버전을 올린다.
+- **일시 중지**. Kustomization을 먼저 suspend하고 HelmRelease를 suspend한다. 두 spec의 true와 in-flight 작업 완료를 확인한다. Kustomization을 resume하면 Git의 `suspend: false`가 다시 적용된다.
+- **Break-glass**. 중지 확인 후 Helm 현재 revision과 manifest를 저장한다. 수동 `helm-v4.3.2 upgrade` 또는 `helm-v4.3.2 rollback`에 `--server-side=false --wait=watcher`를 명시한다. 동일한 chart와 값을 Git에 반영하고 리뷰를 거쳐 source revision을 확인한 뒤 Kustomization을 resume한다. Kustomization 적용 후 HelmRelease의 `spec.suspend`가 `false`인지 확인한다.
+- **flux-system 재구축**. `monitoring`과 `jammy-platform`의 Helm storage와 릴리스 상태를 먼저 점검한다. 승인된 source SHA, 기존 site age 키, exported 컨트롤러와 sync 리소스로 L1을 재실행하고 Helm history가 유지되는지 확인한다. 제거해야 하면 두 release의 Kustomization과 HelmRelease를 먼저 suspend한다. 실행 중인 HelmRelease를 둔 채 `flux-system` namespace 삭제부터 시작하면 finalizer와 in-flight 작업 상태를 안정적으로 확인하기 어렵다.
+- **age 키 교체**. 새 site 공개 recipient를 `.sops.yaml`에 추가하고 admin 및 기존 site recipient도 유지한 상태로 그 사이트의 모든 `*.sops.yaml`에 `sops updatekeys`를 실행한다. 새 키로 복호화를 검증한다. 사이트 `sops-age` Secret의 `age.agekey`를 새 키로 교체해 reconcile하고 두 Kustomization Ready·Helm 상태를 확인한 뒤 이전 recipient를 제거하고 다시 `sops updatekeys`를 실행한다. 개인 키는 mode 600 파일로 보관한다.
+- **GitHub 장애**. `kubectl -n flux-system get gitrepository`와 source-controller 이벤트에서 fetch 실패를 확인한다. 기존 워크로드와 Helm 상태를 확인하고 새 배포를 보류한다. GitHub 복구 뒤 승인된 SHA와 마지막 배포 상태를 비교한다.
+- **DR**. Site B는 자체 GitRepository와 HelmRelease로 선언 상태를 적용한다. 거점 전환·복귀 때의 `jammy-platform` 정지·재개는 [Flux 거점 전환 문서](flux-site-failover.md)를 따른다.
+- **실패 구분**. SOPS 복호화 오류는 Secret 이름·키 이름·recipient부터 확인한다. 최초 인수에 실패했을 때는 Helm history에서 복구 가능한 CLI revision을 찾고 위 break-glass 순서로 수동 rollback한다. 후속 배포 실패는 `upgrade.remediation`의 결과와 마지막 deployed revision을 확인한다. chart template이나 chart 안의 `values*.yaml`을 변경할 때는 `Chart.yaml` 버전을 올린다.
+
+## 배포 실패 경보를 받았을 때
+
+경보는 거점 `vmagent`와 `kube-state-metrics`가 보낸 지표를 `jammy-obs`의 `vmalert`가 판정해 Slack에 보낸다. 규칙은 `jammy-observability`의 `alerts/flux.yml`에 있다. 경보의 `site`가 `jammy-a`면 A, `jammy-b`면 B의 server node에서 확인한다.
+
+| 경보 | 뜻 | 먼저 볼 것 |
+|---|---|---|
+| `FluxResourceNotReady` | `HelmRelease`나 `Kustomization`이 5분 넘게 Ready가 아님 | 경보 본문의 `describe` 명령을 실행해 Conditions 메시지 확인. `HelmChart`는 k3s 자체 CRD와 이름이 겹치므로 `helmchart.source.toolkit.fluxcd.io`로 조회 |
+| `FluxSourceNotReady` | `GitRepository`나 `HelmChart`가 10분 넘게 Ready가 아님 | 같은 명령. fetch 실패면 GitHub 상태와 `ref` |
+| `FluxStatusMetricsMissing` | 상태 지표가 없어 위 두 경보가 울릴 수 없음 | `monitoring/kube-state-metrics` Pod와 log |
+| `FluxControllerAbsent` | 정상인 Flux controller 수집 대상이 없음 | `sudo k3s kubectl -n flux-system get pod` |
+
+- 원인이 최근 병합이면 `jammy-k8s`에 revert PR을 올린다. 실패 뒤 원복 commit이 적용되면 사람 손 없이 `Ready`로 돌아온다.
+- `HelmRelease`가 `Stalled`나 rollback 상태여도 이전 release가 계속 돈다. Flux를 정지하지 않은 채 수동 `helm upgrade`·`rollback`을 하지 않는다.
+- suspend 중인 객체는 경보에서 빠진다. 정지를 풀었는지는 사람이 확인한다.
 
 ## 로컬 k3d에서 처음부터 재현
 
