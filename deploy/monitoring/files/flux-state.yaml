@@ -1,0 +1,71 @@
+kind: CustomResourceStateMetrics
+spec:
+  resources:
+    - groupVersionKind:
+        group: helm.toolkit.fluxcd.io
+        version: v2
+        kind: HelmRelease
+      metricNamePrefix: gotk
+      metrics:
+        - name: resource_info
+          help: Current state of a Flux HelmRelease.
+          each:
+            type: Info
+            info:
+              labelsFromPath:
+                name: [metadata, name]
+          labelsFromPath:
+            namespace: [metadata, namespace]
+            ready: [status, conditions, "[type=Ready]", status]
+            suspended: [spec, suspend]
+    - groupVersionKind:
+        group: kustomize.toolkit.fluxcd.io
+        version: v1
+        kind: Kustomization
+      metricNamePrefix: gotk
+      metrics:
+        - name: resource_info
+          help: Current state of a Flux Kustomization.
+          each:
+            type: Info
+            info:
+              labelsFromPath:
+                name: [metadata, name]
+          labelsFromPath:
+            namespace: [metadata, namespace]
+            ready: [status, conditions, "[type=Ready]", status]
+            suspended: [spec, suspend]
+    - groupVersionKind:
+        group: source.toolkit.fluxcd.io
+        version: v1
+        kind: GitRepository
+      metricNamePrefix: gotk
+      metrics:
+        - name: resource_info
+          help: Current state of a Flux GitRepository.
+          each:
+            type: Info
+            info:
+              labelsFromPath:
+                name: [metadata, name]
+          labelsFromPath:
+            namespace: [metadata, namespace]
+            ready: [status, conditions, "[type=Ready]", status]
+            suspended: [spec, suspend]
+    - groupVersionKind:
+        group: source.toolkit.fluxcd.io
+        version: v1
+        kind: HelmChart
+      metricNamePrefix: gotk
+      metrics:
+        - name: resource_info
+          help: Current state of a Flux HelmChart.
+          each:
+            type: Info
+            info:
+              labelsFromPath:
+                name: [metadata, name]
+          labelsFromPath:
+            namespace: [metadata, namespace]
+            ready: [status, conditions, "[type=Ready]", status]
+            suspended: [spec, suspend]

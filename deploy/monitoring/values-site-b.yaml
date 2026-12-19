@@ -39,3 +39,6 @@ alloyOtlp:
 relays:
   enabled: false
   legacyLabels: false
+
+fluxScrape:
+  enabled: true

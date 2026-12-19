@@ -1,3 +1,4 @@
+{{- $fluxScrape := .Values.fluxScrape | default dict -}}
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -18,6 +19,10 @@ spec:
         app: kube-state-metrics
         app.kubernetes.io/name: kube-state-metrics
         app.kubernetes.io/instance: {{ .Release.Name }}
+      {{- if $fluxScrape.enabled }}
+      annotations:
+        checksum/flux-state: {{ .Files.Get "files/flux-state.yaml" | sha256sum | quote }}
+      {{- end }}
     spec:
       securityContext:
         seccompProfile:
@@ -50,6 +55,9 @@ spec:
           imagePullPolicy: IfNotPresent
           args:
             - --resources=pods,nodes,deployments,statefulsets,daemonsets,replicasets,jobs,namespaces,services,persistentvolumeclaims,endpoints
+            {{- if $fluxScrape.enabled }}
+            - --custom-resource-state-config-file=/etc/kube-state-metrics/flux-state.yaml
+            {{- end }}
           ports:
             - name: http
               containerPort: 8080
@@ -74,3 +82,29 @@ spec:
               memory: 64Mi
             limits:
               memory: 256Mi
+          {{- if $fluxScrape.enabled }}
+          volumeMounts:
+            - name: flux-state
+              mountPath: /etc/kube-state-metrics
+              readOnly: true
+          {{- end }}
+      {{- if $fluxScrape.enabled }}
+      volumes:
+        - name: flux-state
+          configMap:
+            name: kube-state-metrics-flux-state
+      {{- end }}
+{{- if $fluxScrape.enabled }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: kube-state-metrics-flux-state
+  namespace: {{ .Release.Namespace }}
+  labels:
+    app.kubernetes.io/name: kube-state-metrics
+    app.kubernetes.io/instance: {{ .Release.Name }}
+data:
+  flux-state.yaml: |
+    {{- .Files.Get "files/flux-state.yaml" | nindent 4 }}
+{{- end }}
