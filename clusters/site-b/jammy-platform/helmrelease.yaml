@@ -1,0 +1,46 @@
+---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: jammy-platform
+  namespace: jammy
+  labels:
+    kustomize.toolkit.fluxcd.io/prune: disabled
+spec:
+  interval: 10m
+  timeout: 10m
+  suspend: false
+  maxHistory: 0
+  releaseName: jammy-platform
+  targetNamespace: jammy
+  storageNamespace: jammy
+  chart:
+    spec:
+      chart: "./deploy/helm/jammy-platform"
+      reconcileStrategy: Revision
+      sourceRef:
+        kind: GitRepository
+        name: jammy-platform-chart
+        namespace: flux-system
+      valuesFiles:
+      - deploy/helm/jammy-platform/values.yaml
+  valuesFrom:
+  - kind: Secret
+    name: jammy-platform-private-values
+    valuesKey: values.yaml
+  install:
+    serverSideApply: false
+    disableTakeOwnership: true
+  upgrade:
+    serverSideApply: disabled
+    disableTakeOwnership: true
+    strategy:
+      name: RemediateOnFailure
+    remediation:
+      retries: 0
+      remediateLastFailure: true
+      strategy: rollback
+  rollback:
+    serverSideApply: disabled
+  driftDetection:
+    mode: warn
