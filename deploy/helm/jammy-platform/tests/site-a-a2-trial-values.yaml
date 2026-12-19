@@ -1,0 +1,19 @@
+ingest:
+  instances:
+    - name: a1
+      stream: raw-a1
+      preferredNodeSelector:
+        jammy.io/ingest-instance: a1
+      service:
+        type: NodePort
+        nodePort: 31801
+    - name: a2
+      stream: raw-a2
+      preferredNodeSelector:
+        jammy.io/ingest-instance: a2
+      service:
+        type: NodePort
+        nodePort: 31802
+      replicas: 2
+      strategy: RollingUpdate
+      spread: true

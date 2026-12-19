@@ -309,6 +309,10 @@
       "properties": {
         "name": {"type": "string", "pattern": "^[a-z0-9]([a-z0-9-]*[a-z0-9])?$", "maxLength": 40},
         "stream": {"type": "string", "pattern": "^[^.,* >/[:space:]]+$"},
+        "replicas": {"type": "integer", "minimum": 1, "maximum": 5},
+        "strategy": {"enum": ["Recreate", "RollingUpdate"]},
+        "spread": {"type": "boolean"},
+        "image": {"type": "string"},
         "natsUrlSecretKey": {"type": "string", "minLength": 1},
         "replayKeysSecret": {"type": "string"},
         "nodeSelector": {"type": "object", "additionalProperties": {"type": "string"}},
