@@ -34,7 +34,7 @@ Site A와 Site B에서 `monitoring/monitoring` Helm 릴리스를 Flux로 관리�
 
 | 경보 | 뜻 | 먼저 볼 것 |
 |---|---|---|
-| `FluxResourceNotReady` | `HelmRelease`나 `Kustomization`이 5분 넘게 Ready가 아님 | `sudo k3s kubectl -n <namespace> describe <kind> <name>`의 Conditions 메시지 |
+| `FluxResourceNotReady` | `HelmRelease`나 `Kustomization`이 5분 넘게 Ready가 아님 | 경보 본문의 `describe` 명령을 실행해 Conditions 메시지 확인. `HelmChart`는 k3s 자체 CRD와 이름이 겹치므로 `helmchart.source.toolkit.fluxcd.io`로 조회 |
 | `FluxSourceNotReady` | `GitRepository`나 `HelmChart`가 10분 넘게 Ready가 아님 | 같은 명령. fetch 실패면 GitHub 상태와 `ref` |
 | `FluxStatusMetricsMissing` | 상태 지표가 없어 위 두 경보가 울릴 수 없음 | `monitoring/kube-state-metrics` Pod와 log |
 | `FluxControllerAbsent` | 정상인 Flux controller 수집 대상이 없음 | `sudo k3s kubectl -n flux-system get pod` |
