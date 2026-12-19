@@ -97,7 +97,7 @@ k -n jammy annotate helmrelease.helm.toolkit.fluxcd.io jammy-platform reconcile.
 ## 재개 뒤 확인
 
 ```sh
-for r in "$KS" "$HR"; do k $r get jammy-platform -o jsonpath='{.spec.suspend} {.status.conditions[?(@.type=="Ready")].status}{"\n"}'; done
+for r in "$KS" "$HR"; do k get $r jammy-platform -o jsonpath='{.spec.suspend} {.status.conditions[?(@.type=="Ready")].status}{"\n"}'; done
 k -n jammy get deploy
 ```
 
