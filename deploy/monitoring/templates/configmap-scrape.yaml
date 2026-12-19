@@ -201,4 +201,8 @@ data:
             target_label: target
           - target_label: site
             replacement: {{ .Values.site | quote }}
+        metric_relabel_configs:
+          - source_labels: [__name__]
+            regex: gotk_reconcile_duration_seconds_(sum|count)|controller_runtime_reconcile_(total|errors_total)
+            action: keep
       {{- end }}

@@ -48,9 +48,9 @@ and Service names. Site A uses `vmagent-a1` and `vmagent-a2`. Site B uses
 `values-site-a.yaml` and `values-site-b.yaml` hold placeholder addresses
 (`*.example.invalid`) and are for rendering and tests only. Applying them to a
 live site breaks collection and removes `alloy-logs`. The live values, which
-contain internal addresses, exist only in the Helm releases. Read them with
-`helm get values monitoring -n monitoring` and keep them outside Git. The root
-README lists the handed-over copies and the upgrade commands.
+contain internal addresses, are in the SOPS-encrypted
+`clusters/site-*/monitoring/secret-values.sops.yaml`. Flux applies them; see the
+[root README](../../README.md#배포-명령).
 
 PostgreSQL exporter DSNs come from an existing Secret named by
 `postgresExporter.dsnSecretName` (Site A `pg-mon-prod` with keys

@@ -23,28 +23,28 @@ tests:
           path: kind
           value: Role
 
-  - it: omits the flux scrape job and flux-system RBAC for Site A values
+  - it: enables flux scraping for Site A values
     values:
       - ../values-site-a.yaml
     asserts:
-      - notMatchRegex:
+      - matchRegex:
           path: data["scrape.yml"]
-          pattern: 'job_name: flux'
+          pattern: 'job_name: flux\n(?:.*\n)*?\s+regex: gotk_reconcile_duration_seconds_\(sum\|count\)'
         template: configmap-scrape.yaml
       - hasDocuments:
-          count: 8
+          count: 10
         template: rbac.yaml
 
-  - it: omits the flux scrape job and flux-system RBAC for Site B values
+  - it: enables flux scraping for Site B values
     values:
       - ../values-site-b.yaml
     asserts:
-      - notMatchRegex:
+      - matchRegex:
           path: data["scrape.yml"]
-          pattern: 'job_name: flux'
+          pattern: 'job_name: flux\n(?:.*\n)*?\s+regex: gotk_reconcile_duration_seconds_\(sum\|count\)'
         template: configmap-scrape.yaml
       - hasDocuments:
-          count: 8
+          count: 10
         template: rbac.yaml
 
   - it: renders the flux pod scrape job and flux-system Role and RoleBinding when enabled
