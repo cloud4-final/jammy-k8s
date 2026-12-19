@@ -94,22 +94,36 @@ jobs:
                   close_objects(schema)
                   path.write_text(json.dumps(schema))
 
-          encrypted = sorted(tree.rglob("*.sops.yaml"))
-          if tree / "monitoring/secret-values.sops.yaml" not in encrypted:
+          def objects(node):
+              yield node
+              if isinstance(node, dict) and str(node.get("kind")).endswith("List"):
+                  for item in node.get("items") or []:
+                      if node["kind"] == "SecretList" and isinstance(item, dict):
+                          item = {"kind": "Secret", **item}
+                      yield from objects(item)
+
+          if not (tree / "monitoring/secret-values.sops.yaml").is_file():
               sys.exit(f"{site}: missing encrypted monitoring values")
-          for path in encrypted:
-              for doc in yaml.safe_load_all(path.read_text()):
-                  if not isinstance(doc, dict) or not doc.get("sops"):
-                      sys.exit(f"{path}: missing sops metadata")
-                  payloads = [doc[key] for key in ("data", "stringData") if key in doc]
-                  if not payloads or any(
-                      not isinstance(payload, dict) or not payload or any(
-                          not isinstance(value, str) or not re.fullmatch(r"ENC\[.+\]", value)
-                          for value in payload.values()
-                      ) for payload in payloads
-                  ):
-                      sys.exit(f"{path}: invalid encrypted Secret payload")
-              print(f"{path}: ciphertext validated")
+          for path in sorted(tree.rglob("*.y*ml")):
+              sops_file = path.name.endswith(".sops.yaml")
+              checked = False
+              for root in yaml.safe_load_all(path.read_text()):
+                  for doc in objects(root):
+                      if not sops_file and not (isinstance(doc, dict) and doc.get("kind") == "Secret"):
+                          continue
+                      if not isinstance(doc, dict) or not doc.get("sops"):
+                          sys.exit(f"{path}: missing sops metadata")
+                      payloads = [doc[key] for key in ("data", "stringData") if key in doc]
+                      if not payloads or any(
+                          not isinstance(payload, dict) or not payload or any(
+                              not isinstance(value, str) or not re.fullmatch(r"ENC\[.+\]", value)
+                              for value in payload.values()
+                          ) for payload in payloads
+                      ):
+                          sys.exit(f"{path}: invalid encrypted Secret payload")
+                      checked = True
+              if checked:
+                  print(f"{path}: ciphertext validated")
           PY
             for directory in "clusters/$site"/*/; do
               echo "Validating $directory"
