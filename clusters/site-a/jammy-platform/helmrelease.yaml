@@ -9,7 +9,7 @@ metadata:
 spec:
   interval: 10m
   timeout: 10m
-  suspend: true
+  suspend: false
   maxHistory: 0
   releaseName: jammy-platform
   targetNamespace: jammy
@@ -40,7 +40,6 @@ spec:
       retries: 0
       remediateLastFailure: true
       strategy: rollback
-    disableHooks: true
   rollback:
     serverSideApply: disabled
   driftDetection:
