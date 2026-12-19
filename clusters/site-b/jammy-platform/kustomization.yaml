@@ -5,3 +5,4 @@ resources:
 - source.yaml
 - helmrelease.yaml
 - adopted.sops.yaml
+- does-not-exist.yaml
