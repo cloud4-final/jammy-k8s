@@ -42,6 +42,7 @@ jobs:
           echo "$RUNNER_TEMP/flux-validation/bin" >> "$GITHUB_PATH"
       - name: Validate Flux manifests and SOPS payloads
         run: |
+          set -o pipefail
           schemas=$(mktemp -d)
           trap 'rm -rf "$schemas"' EXIT
           curl -fsSL https://raw.githubusercontent.com/kubernetes/kubernetes/f78e722310e50bcaca9276be22276d9e91d91308/api/openapi-spec/v3/apis__apiextensions.k8s.io__v1_openapi.json -o "$schemas/apiextensions.json"
@@ -110,14 +111,27 @@ jobs:
                       sys.exit(f"{path}: invalid encrypted Secret payload")
               print(f"{path}: ciphertext validated")
           PY
-            for directory in flux-system monitoring notifications; do
-              echo "Validating $site/$directory"
-              kubectl kustomize "clusters/$site/$directory" |
+            for directory in "clusters/$site"/*/; do
+              echo "Validating $directory"
+              {
+                kubectl kustomize "$directory"
+                python3 -c '
+          import pathlib, sys, yaml
+          directory = pathlib.Path(sys.argv[1])
+          config = yaml.safe_load((directory / "kustomization.yaml").read_text())
+          used = {"kustomization.yaml", *config.get("resources", []),
+                  *(patch.get("path") for patch in config.get("patches", []))}
+          for path in sorted(directory.glob("*.y*ml")):
+              if path.name not in used:
+                  print("---")
+                  print(path.read_text())
+          ' "$directory"
+              } |
                 python3 -c '
           import sys, yaml
           for doc in yaml.safe_load_all(sys.stdin):
-              if doc and doc.get("kind") == "Secret":
-                  doc.pop("sops", None)
+              if doc and doc.get("kind") == "Secret" and not doc.pop("sops", None):
+                  sys.exit("unencrypted Secret: " + doc["metadata"]["name"])
               print("---")
               print(yaml.safe_dump(doc), end="")
           ' |
