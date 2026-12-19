@@ -143,7 +143,7 @@ diff <(mon <(git show "origin/main:$MF")) <(mon "$MF")
 ssh cp-main 'sudo k3s kubectl -n flux-system get kustomization jammy-platform; sudo k3s kubectl -n jammy get helmrelease jammy-platform; sudo k3s kubectl -n jammy get deploy'
 ```
 
-`Kustomization`의 revision이 병합 commit이고 `HelmRelease`가 `True`, 메시지의 release 번호가 올라가면 반영된 것입니다. chart를 바꿨다면 메시지의 chart version 뒤에 새 pin의 앞 12자가 붙습니다. `Kustomization`은 `HelmRelease`가 실패해도 `Ready`이므로 둘 다 봅니다. `jammy-platform` 배포 실패 알림은 아직 없으므로 병합한 사람이 직접 확인합니다.
+`Kustomization`의 revision이 병합 commit이고 `HelmRelease`가 `True`, 메시지의 release 번호가 올라가면 반영된 것입니다. chart를 바꿨다면 메시지의 chart version 뒤에 새 pin의 앞 12자가 붙습니다. `Kustomization`은 `HelmRelease`가 실패해도 `Ready`이므로 둘 다 봅니다. 실패가 이어지면 Slack에 경보가 옵니다([경보를 받았을 때](docs/flux-monitoring.md#배포-실패-경보를-받았을-때)). 병합한 사람도 직접 확인합니다.
 
 2026-12-19 실측으로 병합부터 반영까지 `jammy-platform`은 13~39초(chart pin 22~34초), `monitoring` chart는 5초~2분 18초였습니다. 15분이 지나도 반영되지 않으면 `kubectl describe`로 원인을 확인합니다.
 

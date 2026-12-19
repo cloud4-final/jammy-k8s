@@ -28,6 +28,21 @@ Site A와 Site B에서 `monitoring/monitoring` Helm 릴리스를 Flux로 관리�
 - **DR**. Site B는 자체 GitRepository와 HelmRelease로 선언 상태를 적용한다. 거점 전환·복귀 때의 `jammy-platform` 정지·재개는 [Flux 거점 전환 문서](flux-site-failover.md)를 따른다.
 - **실패 구분**. SOPS 복호화 오류는 Secret 이름·키 이름·recipient부터 확인한다. 최초 인수에 실패했을 때는 Helm history에서 복구 가능한 CLI revision을 찾고 위 break-glass 순서로 수동 rollback한다. 후속 배포 실패는 `upgrade.remediation`의 결과와 마지막 deployed revision을 확인한다. chart template이나 chart 안의 `values*.yaml`을 변경할 때는 `Chart.yaml` 버전을 올린다.
 
+## 배포 실패 경보를 받았을 때
+
+경보는 거점 `vmagent`와 `kube-state-metrics`가 보낸 지표를 `jammy-obs`의 `vmalert`가 판정해 Slack에 보낸다. 규칙은 `jammy-observability`의 `alerts/flux.yml`에 있다. 경보의 `site`가 `jammy-a`면 A, `jammy-b`면 B의 server node에서 확인한다.
+
+| 경보 | 뜻 | 먼저 볼 것 |
+|---|---|---|
+| `FluxResourceNotReady` | `HelmRelease`나 `Kustomization`이 5분 넘게 Ready가 아님 | `sudo k3s kubectl -n <namespace> describe <kind> <name>`의 Conditions 메시지 |
+| `FluxSourceNotReady` | `GitRepository`나 `HelmChart`가 10분 넘게 Ready가 아님 | 같은 명령. fetch 실패면 GitHub 상태와 `ref` |
+| `FluxStatusMetricsMissing` | 상태 지표가 없어 위 두 경보가 울릴 수 없음 | `monitoring/kube-state-metrics` Pod와 log |
+| `FluxControllerAbsent` | 정상인 Flux controller 수집 대상이 없음 | `sudo k3s kubectl -n flux-system get pod` |
+
+- 원인이 최근 병합이면 `jammy-k8s`에 revert PR을 올린다. 실패 뒤 원복 commit이 적용되면 사람 손 없이 `Ready`로 돌아온다.
+- `HelmRelease`가 `Stalled`나 rollback 상태여도 이전 release가 계속 돈다. Flux를 정지하지 않은 채 수동 `helm upgrade`·`rollback`을 하지 않는다.
+- suspend 중인 객체는 경보에서 빠진다. 정지를 풀었는지는 사람이 확인한다.
+
 ## 로컬 k3d에서 처음부터 재현
 
 Docker, k3d v5.8.3, k3s v1.37.2+k3s1, Helm v4.3.2, Flux v2.10.2, kubectl, jq, SOPS, age, Python 3과 PyYAML이 필요하다. PR checkout 루트에서 실행한다. 별도 클러스터에 Site B public overlay와 스텁 값을 설치한다. 임시 fixture 브랜치를 게시할 수 있는 권한이 필요하다.
