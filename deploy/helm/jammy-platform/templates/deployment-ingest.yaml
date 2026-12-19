@@ -16,8 +16,32 @@
       {{- end }}
       {{- $_ := set $streams $stream true }}
     {{- end }}
+    {{- $app := deepCopy $.Values.ingest }}
+    {{- if hasKey . "replicas" }}
+      {{- $_ := set $app "replicas" .replicas }}
+    {{- end }}
+    {{- if hasKey . "spread" }}
+      {{- $_ := set $app "spread" .spread }}
+    {{- end }}
+    {{- if .spread }}
+      {{- $app = mergeOverwrite $app (dict "instanceSpread" false "spreadTopologyKey" "jammy.io/host" "spreadWhenUnsatisfiable" "DoNotSchedule" "spreadNodeTaintsPolicy" "Honor") }}
+    {{- end }}
+    {{- if .image }}
+      {{- $_ := set $app "image" .image }}
+    {{- end }}
+    {{- if or .spread (eq .strategy "RollingUpdate") (gt (int .replicas) 1) }}
+      {{- if or (ne $.Values.global.siteId "jammy-a") (ne $.Values.global.pipelineMode "jetstream") }}
+        {{- fail "ingest instance rolling update or replica spread requires Site A JetStream ingest" }}
+      {{- end }}
+      {{- if and (eq .name "a2") (ne .stream "raw-a2") }}
+        {{- fail "ingest instance a2 must use raw-a2 for rolling update or replica spread" }}
+      {{- end }}
+      {{- if and (gt (int $app.replicas) 1) (not (and .spread (eq .strategy "RollingUpdate"))) }}
+        {{- fail "multiple ingest instance replicas require RollingUpdate and spread" }}
+      {{- end }}
+    {{- end }}
     {{- $selector := mergeOverwrite (deepCopy $.Values.ingest.nodeSelector) (default dict .nodeSelector) }}
 ---
-{{ include "jammy.workload" (dict "root" $ "service" "ingest" "component" (printf "ingest-%s" .name) "app" $.Values.ingest "stream" .stream "natsUrlSecretKey" .natsUrlSecretKey "replayKeysSecret" .replayKeysSecret "instanceEnv" .env "nodeSelector" $selector "preferredNodeSelector" .preferredNodeSelector) }}
+{{ include "jammy.workload" (dict "root" $ "service" "ingest" "component" (printf "ingest-%s" .name) "app" $app "strategy" .strategy "ingestHostSpread" .spread "stream" .stream "natsUrlSecretKey" .natsUrlSecretKey "replayKeysSecret" .replayKeysSecret "instanceEnv" .env "nodeSelector" $selector "preferredNodeSelector" .preferredNodeSelector) }}
   {{- end }}
 {{- end }}

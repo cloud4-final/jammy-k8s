@@ -449,7 +449,7 @@ spec:
   selector:
     matchLabels:
       {{- include "jammy.selector" . | nindent 6 }}
-  {{- if or (eq $svc "ingest") (and (eq $svc "archiver") .stream) (eq $svc "evt-relay") }}
+  {{- if or (and (eq $svc "ingest") (ne .strategy "RollingUpdate")) (and (eq $svc "archiver") .stream) (eq $svc "evt-relay") }}
   strategy:
     type: Recreate
   {{- else if $leaderElection }}
@@ -476,6 +476,9 @@ spec:
       labels:
         {{- include "jammy.selector" . | nindent 8 }}
         jammy.io/service: {{ $image | quote }}
+        {{- if .ingestHostSpread }}
+        jammy.io/shard: {{ .component | quote }}
+        {{- end }}
       annotations:
         jammy.io/site: {{ required "global.siteId is required" $global.siteId | quote }}
         jammy.io/scrape: "true"
@@ -517,7 +520,11 @@ spec:
           {{- end }}
           labelSelector:
             matchLabels:
+              {{- if .ingestHostSpread }}
+              jammy.io/shard: {{ .component | quote }}
+              {{- else }}
               {{- include "jammy.selector" . | nindent 14 }}
+              {{- end }}
       {{- end }}
       {{- if $dispatcherHA }}
       affinity:

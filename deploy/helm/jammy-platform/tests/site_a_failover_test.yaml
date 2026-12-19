@@ -47,9 +47,11 @@ tests:
               secretKeyRef:
                 name: jammy-platform-secrets
                 key: NATS_URL
-  - it: ingest a2 schedules on role app with preferred own node and anti-affinity
+  - it: ingest a2 rolls two replicas across physical hosts
     template: deployment-ingest.yaml
     documentIndex: 1
+    values:
+      - site-a-a2-trial-values.yaml
     asserts:
       - equal:
           path: spec.template.spec.nodeSelector
@@ -64,16 +66,34 @@ tests:
                     operator: In
                     values: [a2]
       - equal:
-          path: spec.template.spec.affinity.podAntiAffinity.preferredDuringSchedulingIgnoredDuringExecution
-          value:
-            - weight: 100
-              podAffinityTerm:
-                topologyKey: kubernetes.io/hostname
-                labelSelector:
-                  matchLabels:
-                    jammy.io/service: ingest-go
+          path: spec.replicas
+          value: 2
+      - equal:
+          path: spec.strategy
+          value: {type: RollingUpdate, rollingUpdate: {maxSurge: 1, maxUnavailable: 0}}
       - notExists:
           path: spec.template.spec.affinity.nodeAffinity.requiredDuringSchedulingIgnoredDuringExecution
+      - notExists:
+          path: spec.template.spec.affinity.podAntiAffinity
+      - equal:
+          path: spec.template.metadata.labels["jammy.io/shard"]
+          value: ingest-a2
+      - notExists:
+          path: spec.selector.matchLabels["jammy.io/shard"]
+      - equal:
+          path: spec.template.spec.topologySpreadConstraints
+          value:
+            - topologyKey: jammy.io/host
+              maxSkew: 1
+              whenUnsatisfiable: DoNotSchedule
+              nodeTaintsPolicy: Honor
+              matchLabelKeys: [pod-template-hash]
+              labelSelector:
+                matchLabels:
+                  jammy.io/shard: ingest-a2
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: INGEST_STREAM, value: raw-a2}
       - contains:
           path: spec.template.spec.containers[0].env
           content: {name: NATS_DONT_RANDOMIZE, value: "false"}
@@ -85,6 +105,72 @@ tests:
               secretKeyRef:
                 name: jammy-platform-secrets
                 key: NATS_URL
+  - it: rejects rolling ingest in Site B
+    template: deployment-ingest.yaml
+    values:
+      - site-a-a2-trial-values.yaml
+    set:
+      global.siteId: jammy-b
+    asserts:
+      - failedTemplate:
+          errorMessage: ingest instance rolling update or replica spread requires Site A JetStream ingest
+  - it: rejects rolling ingest in direct-db mode
+    template: deployment-ingest.yaml
+    values:
+      - site-a-a2-trial-values.yaml
+    set:
+      global.pipelineMode: direct-db
+    asserts:
+      - failedTemplate:
+          errorMessage: ingest instance rolling update or replica spread requires Site A JetStream ingest
+  - it: rejects rolling a2 on a different stream
+    template: deployment-ingest.yaml
+    set:
+      ingest.instances:
+        - {name: a1, stream: raw-a1}
+        - {name: a2, stream: wrong-a2, replicas: 2, strategy: RollingUpdate, spread: true}
+    asserts:
+      - failedTemplate:
+          errorMessage: ingest instance a2 must use raw-a2 for rolling update or replica spread
+  - it: rejects multiple a2 replicas without physical host separation
+    template: deployment-ingest.yaml
+    set:
+      ingest.instances:
+        - {name: a1, stream: raw-a1}
+        - {name: a2, stream: raw-a2, replicas: 2, strategy: RollingUpdate, spread: false}
+    asserts:
+      - failedTemplate:
+          errorMessage: multiple ingest instance replicas require RollingUpdate and spread
+  - it: a2 image override uses 0.1.0 on a1
+    template: deployment-ingest.yaml
+    documentSelector:
+      path: metadata.name
+      value: RELEASE-NAME-ingest-a1
+    set:
+      ingest.instances:
+        - {name: a1, stream: raw-a1}
+        - name: a2
+          stream: raw-a2
+          image: ghcr.io/cloud4-final/jammy-application/ingest-go:0.1.1-1234567
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].image
+          value: ghcr.io/cloud4-final/jammy-application/ingest-go:0.1.0-1234567
+  - it: a2 image override uses 0.1.1 on a2
+    template: deployment-ingest.yaml
+    documentSelector:
+      path: metadata.name
+      value: RELEASE-NAME-ingest-a2
+    set:
+      ingest.instances:
+        - {name: a1, stream: raw-a1}
+        - name: a2
+          stream: raw-a2
+          image: ghcr.io/cloud4-final/jammy-application/ingest-go:0.1.1-1234567
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].image
+          value: ghcr.io/cloud4-final/jammy-application/ingest-go:0.1.1-1234567
   - it: archiver a1 schedules on role app with preferred own node and physical host spread
     template: deployment-archiver.yaml
     documentIndex: 0
