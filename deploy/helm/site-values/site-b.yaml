@@ -26,7 +26,7 @@ global:
     region: ap-northeast-2
   s3:
     bucket: jammy-hybrid-files-2026
-    prefix: jammy-b/
+    prefix: jammy-meter/jammy-b/
 
 instruction-api:
   replicas: 1
@@ -99,11 +99,11 @@ ingest:
 processor:
   enabled: false
 # DR archiver: disabled. When enabled it writes Parquet to AWS S3
-# s3://jammy-hybrid-files-2026/jammy-b/ with IAM Roles Anywhere (role jammy-site-b).
+# s3://jammy-hybrid-files-2026/jammy-meter/jammy-b/ with IAM Roles Anywhere (role jammy-site-b).
 # No static S3 keys (no S3_PRIMARY_*) and no secondary copy.
 # To turn it on:
 #   1. 홍석현 grants role jammy-site-b s3:PutObject (and ListBucket if needed) on
-#      jammy-hybrid-files-2026/jammy-b/*, and gives the trust anchor, profile and role ARNs.
+#      jammy-hybrid-files-2026/jammy-meter/jammy-b/*, and gives the trust anchor, profile and role ARNs.
 #   2. In private values (not git), set archiver.aws.rolesAnywhere.enabled true
 #      and its trustAnchorArn, profileArn, roleArn. The schema rejects enabled
 #      without the three ARNs.

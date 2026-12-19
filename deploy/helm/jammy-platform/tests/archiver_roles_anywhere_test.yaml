@@ -23,7 +23,7 @@ tests:
           content: {name: S3_BUCKET, value: jammy-hybrid-files-2026}
       - contains:
           path: spec.template.spec.containers[0].env
-          content: {name: S3_PREFIX, value: jammy-b/}
+          content: {name: S3_PREFIX, value: jammy-meter/jammy-b/}
       - contains:
           path: spec.template.spec.containers[0].env
           content: {name: S3_REGION, value: ap-northeast-2}
