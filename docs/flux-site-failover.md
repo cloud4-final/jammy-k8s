@@ -23,7 +23,7 @@ A와 B의 `jammy-platform`은 Flux가 관리합니다. 전환 스크립트가 `k
 
 `b2-promote.sh`를 5 B 앱 전에 중단하고 인수를 취소하면 B를 바로 재개합니다.
 
-**정지한 때부터 두 거점을 재개할 때까지 jammy-k8s main에 병합하지 않습니다.** A는 전원이 돌아오면 정지 전의 Flux가 먼저 동작합니다.
+**정지한 때부터 두 거점을 재개할 때까지 jammy-k8s main에 병합하지 않습니다.** A는 전원이 돌아오면 정지하기 전까지 Flux가 동작합니다. [A 접속 직후 확인](#a-접속-직후-확인)을 따릅니다.
 
 ## 접속
 
@@ -63,6 +63,25 @@ k -n jammy get helmrelease.helm.toolkit.fluxcd.io jammy-platform -o jsonpath='{.
 
 통과 기준: 첫 줄 `true`, 둘째 줄 `true`만 출력(뒤에 `True`가 없음). `True`가 있으면 진행 중인 upgrade가 끝날 때까지 기다리고 replicas를 다시 확인합니다.
 
+## A 접속 직후 확인
+
+장애 전에 main에 들어갔지만 A에 아직 적용되지 않은 commit이 있으면, A가 켜진 직후 정지하기 전에 upgrade가 돌 수 있습니다. 정지한 다음 바로 최신 Helm revision의 시각과 앱 개수를 확인합니다.
+
+```sh
+k -n jammy get secret -l owner=helm,name=jammy-platform --sort-by=.metadata.creationTimestamp -o custom-columns=REV:.metadata.labels.version,STATUS:.metadata.labels.status,CREATED:.metadata.creationTimestamp | tail -n 3
+k -n jammy get deploy -o custom-columns=N:.metadata.name,R:.spec.replicas
+```
+
+`CREATED`(UTC)가 A 장애 시각보다 뒤인 revision이 있으면 upgrade가 돈 것이므로 `rejoin` 전에 다음을 봅니다.
+
+- 앱 개수를 아래 표와 대조합니다. `rejoin`은 이때의 개수를 원래 값으로 기록합니다.
+- 그 upgrade에 migration이 있었는지 확인합니다. `rejoin`은 db-main을 db-b2의 복제본으로 되돌리므로, A에만 적용된 schema 변경은 사라지고 새 image는 남습니다.
+
+```sh
+k -n jammy get jobs
+k -n jammy get deploy -o custom-columns=N:.metadata.name,IMAGE:.spec.template.spec.containers[0].image
+```
+
 ## 재개 전 확인
 
 재개해도 Git 변경이 없으면 upgrade가 없어 바꾼 replicas가 그대로 남습니다. 먼저 평시 값으로 돌려 놓습니다.
@@ -101,4 +120,4 @@ for r in "$KS" "$HR"; do k get $r jammy-platform -o jsonpath='{.spec.suspend} {.
 k -n jammy get deploy
 ```
 
-통과 기준: 두 줄 모두 `false True`, Deployment 개수가 위 표와 같고 전부 Ready입니다. `for` 줄은 bash에서 실행합니다.
+통과 기준: 두 줄 모두 `false True`, Deployment 개수가 위 표와 같고, 개수가 1 이상인 앱은 전부 Ready입니다. 평시 0인 B 앱(dispatcher, processor, archiver-b, portal-publisher)은 `0/0`이 정상입니다. `for` 줄은 bash에서 실행합니다.
