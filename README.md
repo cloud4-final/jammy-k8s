@@ -100,6 +100,8 @@ SOPS_AGE_KEY="$(agekey)" sops edit "$F"
 
 image는 `global.image.tag`, `portalWeb.image`, `dispatcher`의 image digest를 같은 방법으로 바꿉니다. 활성 서비스 image가 모두 발행된 tag를 씁니다.
 
+Site A에서 이 값을 지원하는 chart로 전환할 때 `adopted.sops.yaml`의 `migrate.image`에 현재 DB migration을 포함한 검증된 `ghcr.io/cloud4-final/jammy-application/migrate@sha256:<digest>`를 지정합니다. 새 schema가 필요한 배포에서는 새 migration digest를 명시적으로 갱신합니다.
+
 병합 전에 운영 chart pin으로 옛 값과 새 값의 render를 비교합니다. 의도한 차이만 있어야 합니다. 출력에는 내부 주소가 있을 수 있으므로 PR, log에 붙이지 않습니다.
 
 ```sh
@@ -204,11 +206,11 @@ ssh cp-main 'sudo k3s kubectl -n flux-system get kustomization jammy-platform; s
 
 ## 롤백
 
-기본 방법은 **배포한 PR의 revert PR**을 병합하는 것입니다. merge commit은 `git revert -m 1 <merge commit>`으로 만듭니다. squash나 rebase로 병합한 commit은 `-m 1`을 뺍니다.
+배포를 되돌리는 PR을 병합합니다. 앱 image 복구는 이전에 검증된 호환 image 값만 되돌립니다. 전체 revert가 필요한 경우 merge commit은 `git revert -m 1 <merge commit>`을 사용합니다. squash나 rebase로 병합한 commit은 `-m 1`을 뺍니다.
 
 - upgrade가 실패하면 Flux가 직전 release로 자동 rollback합니다. `HelmRelease`는 `Ready=False`로 남고 Git에는 실패한 값이 있으므로 revert PR이 필요합니다. revert만 병합하면 `Ready`로 돌아옵니다.
 - values schema 위반은 적용 전에 막히며 release가 바뀌지 않습니다. 이것도 revert합니다.
-- DB schema는 되돌아가지 않습니다. Site A는 upgrade마다 migration hook이 실행됩니다. 새 migration이 적용된 뒤 image를 되돌리면 옛 migrate image가 DB version을 몰라 hook이 실패할 수 있습니다(시험하지 않았습니다).
+- DB schema는 되돌아가지 않으며 Site A의 migration hook은 upgrade마다 실행됩니다. 앱 image 복구 PR에서 현재 `migrate.image` digest와 이를 지원하는 chart pin을 유지합니다. 병합 전에 복구 대상 앱의 현재 schema 호환성을 확인하고, 전후 렌더의 migrate Job image가 같은 digest인지 비교합니다. DB가 dirty이거나 pin에 현재 DB version의 migration이 빠졌으면 hook은 실패합니다.
 - `kubectl rollout undo`는 **사용하지 않습니다**. 남아 있는 옛 ReplicaSet은 삭제한 `jammy-exp`·`plantsim`을 참조합니다.
 - Git을 쓸 수 없을 때만 [긴급 수동 Helm](#긴급-수동-helm)을 씁니다.
 

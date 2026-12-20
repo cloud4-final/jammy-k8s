@@ -20,6 +20,9 @@ tests:
   - it: invokes the migration launcher with the secret and CLI args
     asserts:
       - equal:
+          path: spec.template.spec.containers[0].image
+          value: ghcr.io/cloud4-final/jammy-application/migrate:0.1.0-1234567
+      - equal:
           path: spec.template.spec.containers[0].command
           value: ["/migrate-from-env"]
       - equal:
@@ -33,6 +36,14 @@ tests:
               secretKeyRef:
                 name: jammy-platform-test
                 key: DATABASE_URL
+  - it: retains the migration digest with an older application tag
+    set:
+      global.image.tag: "0.1.0-0000007"
+      migrate.image: ghcr.io/cloud4-final/jammy-application/migrate@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].image
+          value: ghcr.io/cloud4-final/jammy-application/migrate@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
   - it: defaults to lock and statement timeouts, a connect timeout, and a deadline
     asserts:
       - equal:
