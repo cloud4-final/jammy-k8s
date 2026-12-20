@@ -4,6 +4,7 @@ resources:
   - gotk-components.yaml
   - gotk-sync.yaml
   - vpa-sync.yaml
+  - canary-sync.yaml
 patches:
   - path: placement-patch.yaml
     target:
