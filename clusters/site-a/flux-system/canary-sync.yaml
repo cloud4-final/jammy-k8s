@@ -1,0 +1,56 @@
+# Not listed in kustomization.yaml on purpose: merging this file changes nothing
+# on the cluster. Add it to the resources list to start the trial (README in
+# ../canary-trial).
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: canary-crds
+  namespace: flux-system
+spec:
+  interval: 10m
+  path: ./clusters/site-a/canary-crds
+  prune: false
+  sourceRef:
+    kind: GitRepository
+    name: flux-system
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: canary-controllers
+  namespace: flux-system
+spec:
+  interval: 10m
+  path: ./clusters/site-a/canary-controllers
+  prune: false
+  dependsOn:
+    - name: canary-crds
+  wait: true
+  timeout: 10m
+  sourceRef:
+    kind: GitRepository
+    name: flux-system
+  decryption:
+    provider: sops
+    secretRef:
+      name: sops-age
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: canary-trial
+  namespace: flux-system
+spec:
+  interval: 10m
+  path: ./clusters/site-a/canary-trial
+  prune: false
+  dependsOn:
+    - name: canary-controllers
+  sourceRef:
+    kind: GitRepository
+    name: flux-system
+  decryption:
+    provider: sops
+    secretRef:
+      name: sops-age

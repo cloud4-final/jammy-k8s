@@ -1,0 +1,31 @@
+apiVersion: v1
+kind: Secret
+metadata:
+    name: portal-canary-auth
+    namespace: flagger-system
+stringData:
+    basic: ENC[AES256_GCM,data:CgKAXCTkf6sSs6iDCp1MOYBK7JHzi3hm1KedsqTawzaBSvIpPKyB3AQmyHKT1SypSR+fUg==,iv:/gxB/+kaK1uXuEwR67e48DIN25LDFaThy6U2+OmetLc=,tag:1NAF+alan4zE6KbTNtxOjQ==,type:str]
+sops:
+    age:
+        - enc: |
+            -----BEGIN AGE ENCRYPTED FILE-----
+            YWdlLWVuY3J5cHRpb24ub3JnL3YxCi0+IFgyNTUxOSBNZHpYUE04RUNWZFpYMDFO
+            Ymd5OUhVWHJLdnQ1VjZtbHZPOXJvT0l2cUhRClZ5M1MzM1FFeGhrdWtoN3QvUXkw
+            VGZVMUIxczFvYW8xWnNQNHMxcDh6TjAKLS0tIG1ic2dqckFydzZqdU1iVXZIU1Zw
+            YVF0ZWpPa01CQlVkWURSWU9DbmlneFUKS6MybvDaieBpZDfkZD2kPIYFq/w4zP+w
+            RWGk+eiB+7YgnmAPz5xoVViNQ4ejuBaQDS2oZ+fnOH/+RZHbCLSyeA==
+            -----END AGE ENCRYPTED FILE-----
+          recipient: age1q9u5hkfs7gcn86xq3zsh4aa9elqlasw7esacqdx655galg6r0quqlw387f
+        - enc: |
+            -----BEGIN AGE ENCRYPTED FILE-----
+            YWdlLWVuY3J5cHRpb24ub3JnL3YxCi0+IFgyNTUxOSBIOGhpaU4vZGQzcU4yeHgv
+            M2FHaWVkenZnblBQbFFla1praTJJVCtkNWtrCk1TMkZ5YXp2MDAySlc0bS9JVVlm
+            dTRTQysvTnppRTBvV09mRmtXaG9TTkkKLS0tIGFpV3N0ZGNySTJwM1J2WUtzTU52
+            WXBVZGh0clcxQUhFbFEySmdDYkZjaWMKqWgQOuGTqVotv1jg0qYawYBor6hUYW8V
+            ylQYBEf1vN5qf3bqxoeQsCinhxz5IcpFE36c0ES1ADJT5sUKK9pO8w==
+            -----END AGE ENCRYPTED FILE-----
+          recipient: age1ekf2jukawlw4ax44qz9hz6c7ph2x27m3hyvw3r2tu9f9m8gltfhsx26kne
+    encrypted_regex: ^(data|stringData)$
+    lastmodified: "2026-12-20T08:00:59Z"
+    mac: ENC[AES256_GCM,data:kdKdSY8/JQjNUWDO5PEtqLzrMR0vSGzRTr8ZNAwguZTFclwLHqAE8F1Tva8nyOEWayZ4Cn7pM8bgcXepkCoemr3cx6TVwxIso9KTckDMIUx8mZADbwKV64fVKrtINpHn3JJHgTH1oQT2egkx5oMZrsiCmV4PdOzF8jA5TMk74WQ=,iv:5ppLMKzIvZib6F2wgBfqWhYodBofDh+WEb26i8IKCs4=,tag:xlbdTWhIQshpSgp1ifFNNQ==,type:str]
+    version: 3.13.3

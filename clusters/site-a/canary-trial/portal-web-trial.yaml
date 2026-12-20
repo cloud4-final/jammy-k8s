@@ -1,0 +1,69 @@
+# Copy of portal-web used only as the canary target. Its labels match no
+# operating Service, PDB or NetworkPolicy. spec.replicas stays unset because
+# Flagger owns it; a declared value would revive the scaled-down target.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: portal-web-trial
+  namespace: jammy
+spec:
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+  selector:
+    matchLabels:
+      app.kubernetes.io/component: portal-web-trial
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: portal-web-trial
+        app.kubernetes.io/component: portal-web-trial
+      annotations:
+        jammy.io/trial-revision: "1" # change to start a new canary
+    spec:
+      automountServiceAccountToken: false
+      terminationGracePeriodSeconds: 45
+      imagePullSecrets:
+        - name: ghcr-pull
+      nodeSelector:
+        jammy.io/role: app
+      containers:
+        - name: portal-web
+          image: ghcr.io/cloud4-final/jammy-application/portal-web:0.1.0-7a46bd1
+          lifecycle:
+            preStop:
+              sleep: {seconds: 10}
+          ports:
+            - {name: http, containerPort: 8080}
+            - {name: admin, containerPort: 9090}
+          readinessProbe:
+            httpGet: {path: /healthz, port: http}
+          livenessProbe:
+            httpGet: {path: /healthz, port: http}
+          resources:
+            requests: {cpu: 25m, memory: 32Mi}
+            limits: {cpu: 250m, memory: 128Mi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            runAsNonRoot: true
+            capabilities:
+              drop: [ALL]
+          env:
+            - {name: ADMIN_PORT, value: "9090"}
+            - {name: S3_BUCKET, value: trial} # failure drill: broken
+            - {name: S3_ENDPOINT, value: "http://portal-trial-s3.jammy.svc.cluster.local:8080"}
+            - {name: S3_REGION, value: garage}
+            - {name: S3_FORCE_PATH_STYLE, value: "true"}
+            - {name: PORTAL_USERS_FILE, value: /var/run/jammy/portal/users.json}
+            # Fake values: the stub does not check signatures.
+            - {name: AWS_ACCESS_KEY_ID, value: trial}
+            - {name: AWS_SECRET_ACCESS_KEY, value: trial}
+          volumeMounts:
+            - {name: accounts, mountPath: /var/run/jammy/portal, readOnly: true}
+      volumes:
+        - name: accounts
+          secret:
+            secretName: portal-web-trial-accounts

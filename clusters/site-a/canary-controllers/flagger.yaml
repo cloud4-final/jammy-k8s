@@ -1,0 +1,76 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: flagger-system
+---
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: HelmRepository
+metadata:
+  name: flagger
+  namespace: flagger-system
+spec:
+  interval: 1h
+  url: https://flagger.app
+---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: flagger
+  namespace: flagger-system
+spec:
+  interval: 10m
+  releaseName: flagger
+  chart:
+    spec:
+      chart: flagger
+      version: "1.45.0"
+      sourceRef:
+        kind: HelmRepository
+        name: flagger
+  install:
+    crds: CreateReplace
+  upgrade:
+    crds: CreateReplace
+  values:
+    meshProvider: gatewayapi:v1
+    namespace: jammy
+    selectorLabels: app.kubernetes.io/component
+    # The trial reuses no operating Secret, so keep Flagger from copying any.
+    # Revisit before a Canary targets an operating workload (P3).
+    configTracking:
+      enabled: false
+    nodeSelector:
+      jammy.io/role: app
+---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: flagger-loadtester
+  namespace: flagger-system
+spec:
+  interval: 10m
+  releaseName: flagger-loadtester
+  chart:
+    spec:
+      chart: loadtester
+      version: "0.39.0"
+      sourceRef:
+        kind: HelmRepository
+        name: flagger
+  values:
+    nodeSelector:
+      jammy.io/role: app
+    env:
+      - name: PORTAL_CANARY_AUTH
+        valueFrom:
+          secretKeyRef:
+            name: portal-canary-auth
+            key: basic
+    volumes:
+      - name: rollout-checks
+        configMap:
+          name: rollout-checks
+    volumeMounts:
+      - name: rollout-checks
+        mountPath: /etc/rollout-checks
+        readOnly: true
