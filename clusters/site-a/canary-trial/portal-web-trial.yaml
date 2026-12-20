@@ -21,7 +21,7 @@ spec:
         app.kubernetes.io/name: portal-web-trial
         app.kubernetes.io/component: portal-web-trial
       annotations:
-        jammy.io/trial-revision: "2" # change to start a new canary
+        jammy.io/trial-revision: "3" # change to start a new canary
     spec:
       automountServiceAccountToken: false
       terminationGracePeriodSeconds: 45
@@ -53,7 +53,7 @@ spec:
               drop: [ALL]
           env:
             - {name: ADMIN_PORT, value: "9090"}
-            - {name: S3_BUCKET, value: broken} # failure drill: broken
+            - {name: S3_BUCKET, value: trial} # failure drill: broken
             - {name: S3_ENDPOINT, value: "http://portal-trial-s3.jammy.svc.cluster.local:8080"}
             - {name: S3_REGION, value: garage}
             - {name: S3_FORCE_PATH_STYLE, value: "true"}
