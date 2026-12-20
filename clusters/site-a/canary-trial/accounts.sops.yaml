@@ -1,0 +1,31 @@
+apiVersion: v1
+kind: Secret
+metadata:
+    name: portal-web-trial-accounts
+    namespace: jammy
+stringData:
+    users.json: ENC[AES256_GCM,data:NaRHfVYwtiR4GCP4Md8eWmsP24yGoRJKgFQirLLJnrwahZQKQ+1BFzv/Kvj9Dp/cw9IZ0m/GCpY1BVevmAX0zdmAr4qt4eyC7/7NIanLn2bF6EpBdXQtGpE=,iv:2AREzHDxpl7iysXGlzT7C6u61+r9arCKgOiQIuU4fZM=,tag:U5LDHXgieE8Qsmke8F7Jaw==,type:str]
+sops:
+    age:
+        - enc: |
+            -----BEGIN AGE ENCRYPTED FILE-----
+            YWdlLWVuY3J5cHRpb24ub3JnL3YxCi0+IFgyNTUxOSA0MHE0SjR5Umk5T2RIQmxG
+            SEd1Nm5EY0pLUTRlT2dBT0plWnc2MHNZU2hVCkZwU1VYd2lQYjFCZTBlVkVFa3NM
+            NWtXYXJuM04xNVNCVVZQemU1YVJOR3MKLS0tIFZTT2NqVCszdjkzejNxZGNLQmFn
+            cHRjbUtOb3lhTnM2eUZtUmZOT3BmaDgKnGaFlUD/m5dMO88tK3IU0/1JlP/oZ4ez
+            fy9cUysAeY1/9/kWCWJXZb748OSx0Xblb0l1hVm4Vs4FCP1BC+EdKA==
+            -----END AGE ENCRYPTED FILE-----
+          recipient: age1q9u5hkfs7gcn86xq3zsh4aa9elqlasw7esacqdx655galg6r0quqlw387f
+        - enc: |
+            -----BEGIN AGE ENCRYPTED FILE-----
+            YWdlLWVuY3J5cHRpb24ub3JnL3YxCi0+IFgyNTUxOSBBTHM2K0hpM1diUnpsdHRJ
+            Y1BTZEtLQXBZbTZKOEtSaFM0Q3pENXFXMnlVCk1VQTBHVEo0bkhSbUlvWGl5S003
+            RThSWnFoS3BHdmxlSUxuemRwZHc1L2sKLS0tIDVMY2FOMlFSQUdtTTZ2UEQyWkhs
+            NXpjV2xJZFpPMXllS2ZRN2k4RVpwRmcKjvrFs5csFg0WpMpqx952itThR7O/HcUo
+            FP6Mm5CQEuVxNTLvsieJUQnjQFoZGIIIGjgMdeOiQkkhanTxlR2Mzw==
+            -----END AGE ENCRYPTED FILE-----
+          recipient: age1ekf2jukawlw4ax44qz9hz6c7ph2x27m3hyvw3r2tu9f9m8gltfhsx26kne
+    encrypted_regex: ^(data|stringData)$
+    lastmodified: "2026-12-20T08:00:59Z"
+    mac: ENC[AES256_GCM,data:gDF627A9hdb84ktVA/jqzbK1UCxMbWyOJFr6a7pNl+3ufyH7GqICwNLgYoAO+EWaaOvihFsETEPDcBrzZiELKN8ZM02sklbQWab8LJZuQGrat38KoUy3dW5/1kYjSGIUjZ/3iM2CaYVKXFEJkXxcTGuDTToNUVGHqAFyZ+YobE0=,iv:Ky626P5qbBOBZPxmFSbymJx9Ov5lsI8tTj9/leZQPeY=,tag:zJ998RCHQb/eHJunLAhxEA==,type:str]
+    version: 3.13.3
