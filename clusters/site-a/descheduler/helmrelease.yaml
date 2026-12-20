@@ -1,0 +1,100 @@
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: descheduler
+  namespace: kube-system
+spec:
+  interval: 10m
+  releaseName: descheduler
+  chart:
+    spec:
+      chart: descheduler
+      version: "0.37.0"
+      sourceRef:
+        kind: HelmRepository
+        name: descheduler
+        namespace: flux-system
+  values:
+    kind: CronJob
+    schedule: "*/2 * * * *"
+    suspend: false
+    startingDeadlineSeconds: 60
+    activeDeadlineSeconds: 90
+    successfulJobsHistoryLimit: 5
+    failedJobsHistoryLimit: 3
+    nodeSelector:
+      jammy.io/role: app
+    resources:
+      requests:
+        cpu: 50m
+        memory: 64Mi
+      limits:
+        memory: 256Mi
+    cmdOptions:
+      v: 3
+    deschedulerPolicy:
+      nodeSelector: jammy.io/role=app
+      maxNoOfPodsToEvictTotal: 4
+      profiles:
+        - name: jammy
+          pluginConfig:
+            - name: DefaultEvictor
+              args:
+                nodeFit: true
+                minReplicas: 2
+                podProtections:
+                  defaultDisabled:
+                    - PodsWithLocalStorage
+                  extraEnabled:
+                    - PodsWithPVC
+            - name: RemovePodsViolatingTopologySpreadConstraint
+              args:
+                constraints:
+                  - DoNotSchedule
+                topologyBalanceNodeFit: true
+                namespaces:
+                  include:
+                    - jammy
+                labelSelector:
+                  matchExpressions:
+                    - key: app.kubernetes.io/component
+                      operator: In
+                      values:
+                        - instruction-api
+                        - operator-dashboard
+                        - portal-publisher
+                        - portal-web
+          plugins:
+            balance:
+              enabled:
+                - RemovePodsViolatingTopologySpreadConstraint
+        - name: monitoring
+          pluginConfig:
+            - name: DefaultEvictor
+              args:
+                nodeFit: true
+                minReplicas: 2
+                podProtections:
+                  defaultDisabled:
+                    - PodsWithLocalStorage
+                  extraEnabled:
+                    - PodsWithPVC
+            - name: RemovePodsViolatingTopologySpreadConstraint
+              args:
+                constraints:
+                  - DoNotSchedule
+                topologyBalanceNodeFit: true
+                namespaces:
+                  include:
+                    - monitoring
+                labelSelector:
+                  matchExpressions:
+                    - key: app.kubernetes.io/name
+                      operator: In
+                      values:
+                        - nats-exporter
+                        - postgres-exporter
+          plugins:
+            balance:
+              enabled:
+                - RemovePodsViolatingTopologySpreadConstraint
