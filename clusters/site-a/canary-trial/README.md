@@ -2,7 +2,7 @@
 
 Envoy Gateway와 Flagger로 승격과 실패 복귀를 시험합니다. 대상은 `portal-web` image를 쓰는 별도 Deployment `portal-web-trial`입니다. 운영 `portal-web`, Service, NodePort 30080/30082/31801/31802는 바꾸지 않습니다. S3는 `portal-trial-s3` stub을 쓰므로 Garage와 운영 key를 읽지 않습니다.
 
-**병합만으로는 적용되지 않습니다.** `flux-system` 디렉터리는 손으로 apply하며, `canary-sync.yaml`은 그 `kustomization.yaml`에도 없습니다.
+Site A `flux-system` bootstrap 목록에 `canary-sync.yaml`이 포함됩니다. `flux-system` 디렉터리는 운영자가 apply합니다.
 
 ## 시작 전 확인 (읽기 전용, Site A)
 
@@ -18,10 +18,10 @@ kubectl -n jammy get secret ghcr-pull
 
 ## 시작
 
-병합 뒤 `main`을 받아 손으로 apply합니다. `Canary`가 `Initialized`가 되면 준비가 끝난 것입니다.
+Site A bootstrap 또는 복구 시 `main`을 받아 아래처럼 적용합니다. `Canary`가 `Initialized`가 되면 준비가 끝난 것입니다.
 
 ```sh
-kubectl apply -f clusters/site-a/flux-system/canary-sync.yaml
+kubectl apply -k clusters/site-a/flux-system
 kubectl -n jammy get canary portal-web-trial -w
 ```
 
@@ -39,6 +39,8 @@ Git이 기준이므로 `portal-web-trial.yaml`을 PR로 바꿉니다. `kubectl`�
 실패 뒤에는 `S3_BUCKET`을 `trial`로 되돌리고 `trial-revision`도 올립니다. 직전 승격본과 같은 template으로만 되돌리면 새 분석이 열리지 않고 `Failed`가 남을 수 있습니다.
 
 ## 제거
+
+영구 제거 시 다음 bootstrap에서 다시 생성되지 않도록 먼저 `flux-system/kustomization.yaml`의 `canary-sync.yaml` 항목을 제거합니다.
 
 1. `flux suspend kustomization canary-trial canary-controllers canary-crds`
 2. `kubectl delete -k clusters/site-a/canary-trial` (`Canary`, primary, route, Gateway, Envoy가 함께 지워집니다)
