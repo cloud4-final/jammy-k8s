@@ -1,0 +1,5 @@
+node-label+:
+  - jammy.io/host=a1
+  - role=ingest
+  - jammy.io/ingest-instance=a1
+  - jammy.io/rx=true

@@ -233,6 +233,7 @@ evt-relay:
 
 migrate:
   enabled: true
+  image: "" # Pin the migration digest independently of the application tag.
   activeDeadlineSeconds: 300
   resources:
     requests: {cpu: 100m, memory: 64Mi}
