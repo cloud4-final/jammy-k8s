@@ -53,7 +53,7 @@ operator-dashboard:
   spreadNodeTaintsPolicy: Honor
   service: {type: NodePort, nodePort: 30081}
   nodeSelector:
-    role: ingest
+    jammy.io/role: app
   tolerations: []
   env:
     DB_POOL_MAX: "2"
