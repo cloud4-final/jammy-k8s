@@ -1,0 +1,12 @@
+apiVersion: autoscaling.k8s.io/v1
+kind: VerticalPodAutoscaler
+metadata:
+  name: jammy-platform-processor
+  namespace: jammy
+spec:
+  targetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: jammy-platform-processor
+  updatePolicy:
+    updateMode: "Off"
