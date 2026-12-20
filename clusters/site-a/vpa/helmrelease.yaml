@@ -1,0 +1,36 @@
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: vpa
+  namespace: kube-system
+spec:
+  interval: 10m
+  releaseName: vpa
+  chart:
+    spec:
+      chart: vertical-pod-autoscaler
+      version: "0.18.0"
+      sourceRef:
+        kind: HelmRepository
+        name: autoscaler
+        namespace: flux-system
+  # 추천값만 수집한다. updater와 admission controller는 배포하지 않는다.
+  values:
+    recommender:
+      enabled: true
+      replicas: 1
+      # 복제본 1개에서 PDB minAvailable 1은 노드 drain을 막는다.
+      podDisruptionBudget:
+        enabled: false
+      nodeSelector:
+        jammy.io/role: app
+      resources:
+        requests:
+          cpu: 50m
+          memory: 200Mi
+        limits:
+          memory: 500Mi
+    updater:
+      enabled: false
+    admissionController:
+      enabled: false
