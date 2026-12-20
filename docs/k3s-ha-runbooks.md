@@ -69,6 +69,8 @@ sudo k3s kubectl get --raw='/readyz'
 
 ## 2. Site A 노드 물리 호스트 라벨 (`jammy.io/host`) 부여
 
+k3s 등록용 추가 라벨의 기준은 [Site A 노드별 설정](../clusters/site-a/node-labels/)과 [Site B 노드별 설정](../clusters/site-b/node-labels/)이다. 노드 이름과 같은 파일을 해당 노드의 `/etc/rancher/k3s/config.yaml.d/90-jammy-node-labels.yaml`에 설치한다. `node-label+`는 `config.yaml`의 기존 `node-label` 뒤에 추가한다. 새 노드를 등록하기 전에 파일을 설치한다. 기존 노드의 즉시 라벨 변경은 아래 현장 명령을 사용한다.
+
 동일 물리 호스트에 배치된 `cp-*`와 `app-*` 노드가 같은 `jammy.io/host` 값을 갖도록 라벨을 부여한다.
 
 | 물리 호스트 | 노드 | 라벨 |

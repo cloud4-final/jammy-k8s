@@ -1,0 +1,3 @@
+node-label+:
+  - jammy.io/host=a1
+  - role=control
