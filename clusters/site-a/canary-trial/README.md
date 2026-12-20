@@ -2,7 +2,7 @@
 
 Envoy Gateway와 Flagger로 승격과 실패 복귀를 시험합니다. 대상은 `portal-web` image를 쓰는 별도 Deployment `portal-web-trial`입니다. 운영 `portal-web`, Service, NodePort 30080/30082/31801/31802는 바꾸지 않습니다. S3는 `portal-trial-s3` stub을 쓰므로 Garage와 운영 key를 읽지 않습니다.
 
-**병합만으로는 적용되지 않습니다.** `flux-system/canary-sync.yaml`이 `kustomization.yaml`에 없습니다.
+**병합만으로는 적용되지 않습니다.** `flux-system` 디렉터리는 손으로 apply하며, `canary-sync.yaml`은 그 `kustomization.yaml`에도 없습니다.
 
 ## 시작 전 확인 (읽기 전용, Site A)
 
@@ -18,13 +18,14 @@ kubectl -n jammy get secret ghcr-pull
 
 ## 시작
 
-`clusters/site-a/flux-system/kustomization.yaml`의 `resources`에 `- canary-sync.yaml`을 더하는 PR을 병합합니다. `Canary`가 `Initialized`가 되면 준비가 끝난 것입니다.
+병합 뒤 `main`을 받아 손으로 apply합니다. `Canary`가 `Initialized`가 되면 준비가 끝난 것입니다.
 
 ```sh
+kubectl apply -f clusters/site-a/flux-system/canary-sync.yaml
 kubectl -n jammy get canary portal-web-trial -w
 ```
 
-30182 요청의 계정은 `accounts.sops.yaml`에 있습니다.
+30182 요청의 계정은 `accounts.sops.yaml`에 있습니다. 30182는 평문 HTTP입니다. 이 계정은 시험 전용이고 가짜 데이터만 보여 주므로, 내부망에서만 쓰고 다른 곳에 같은 비밀번호를 쓰지 않습니다.
 
 ## 시험
 
@@ -41,7 +42,7 @@ Git이 기준이므로 `portal-web-trial.yaml`을 PR로 바꿉니다. `kubectl`�
 
 1. `flux suspend kustomization canary-trial canary-controllers canary-crds`
 2. `kubectl delete -k clusters/site-a/canary-trial` (`Canary`, primary, route, Gateway, Envoy가 함께 지워집니다)
-3. `flux-system/kustomization.yaml`에서 `canary-sync.yaml`을 빼는 PR을 병합합니다. `prune: false`이므로 controller, namespace, CRD, `Kustomization` 객체는 손으로 지웁니다.
+3. `kubectl delete -f clusters/site-a/flux-system/canary-sync.yaml`. `prune: false`이므로 controller, namespace, CRD는 남습니다. 필요하면 손으로 지웁니다.
 
 ## 이 시험이 다루지 않는 것
 

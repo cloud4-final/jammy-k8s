@@ -1,6 +1,6 @@
 # Not listed in kustomization.yaml on purpose: merging this file changes nothing
-# on the cluster. Add it to the resources list to start the trial (README in
-# ../canary-trial).
+# on the cluster. Start the trial with `kubectl apply -f` on this file
+# (README in ../canary-trial).
 ---
 apiVersion: kustomize.toolkit.fluxcd.io/v1
 kind: Kustomization
