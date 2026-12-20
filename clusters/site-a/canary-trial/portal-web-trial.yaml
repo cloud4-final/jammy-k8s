@@ -21,7 +21,7 @@ spec:
         app.kubernetes.io/name: portal-web-trial
         app.kubernetes.io/component: portal-web-trial
       annotations:
-        jammy.io/trial-revision: "1" # change to start a new canary
+        jammy.io/trial-revision: "2" # change to start a new canary
     spec:
       automountServiceAccountToken: false
       terminationGracePeriodSeconds: 45
