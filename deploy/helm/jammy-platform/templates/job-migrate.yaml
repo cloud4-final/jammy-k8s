@@ -18,7 +18,7 @@ spec:
       restartPolicy: Never
       containers:
         - name: migrate
-          image: {{ include "jammy.image" (dict "root" $ "image" "migrate") | quote }}
+          image: {{ include "jammy.image" (dict "root" $ "image" "migrate" "override" .image) | quote }}
           command: ["/migrate-from-env"]
           args: ["-path", "/migrations", "up"]
           securityContext:
