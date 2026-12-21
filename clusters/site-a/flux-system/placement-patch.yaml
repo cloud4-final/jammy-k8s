@@ -1,6 +1,6 @@
 - op: add
   path: /spec/template/spec/nodeSelector/jammy.io~1role
-  value: app
+  value: infra
 - op: add
   path: /spec/template/spec/containers/0/resources
   value:
@@ -13,6 +13,10 @@
 - op: add
   path: /spec/template/spec/tolerations
   value:
+    - key: jammy.io/role
+      operator: Equal
+      value: infra
+      effect: NoSchedule
     - key: node.kubernetes.io/not-ready
       operator: Exists
       effect: NoExecute
