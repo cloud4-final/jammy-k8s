@@ -33,7 +33,7 @@ tests:
           value: 0
       - equal:
           path: spec.activeDeadlineSeconds
-          value: 86400
+          value: 43200
       - equal:
           path: spec.template.spec.restartPolicy
           value: Never

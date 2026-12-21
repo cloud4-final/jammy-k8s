@@ -255,7 +255,7 @@ replayer:
   enabled: false
   image: "" # Optional Job-only version or digest override.
   keysSecret: ""
-  activeDeadlineSeconds: 86400
+  activeDeadlineSeconds: 43200
   resources:
     requests: {cpu: 50m, memory: 64Mi}
     limits: {cpu: 500m, memory: 512Mi}
