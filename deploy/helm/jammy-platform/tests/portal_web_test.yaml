@@ -57,3 +57,26 @@ tests:
             rollingUpdate:
               maxSurge: 1
               maxUnavailable: 0
+  - it: connects the public status URL and read-only asset locations when configured
+    documentIndex: 0
+    set:
+      portalWeb.publicStatusURL: http://status-receiver.monitoring.svc:8080/public/status
+      portalWeb.assetSitesConfigMapName: portal-asset-locations
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: PUBLIC_STATUS_URL, value: "http://status-receiver.monitoring.svc:8080/public/status"}
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: PORTAL_ASSET_SITES_FILE, value: /var/run/jammy/portal-sites/plants.json}
+      - contains:
+          path: spec.template.spec.containers[0].volumeMounts
+          content: {name: portal-sites, mountPath: /var/run/jammy/portal-sites, readOnly: true}
+      - contains:
+          path: spec.template.spec.volumes
+          content:
+            name: portal-sites
+            configMap:
+              name: portal-asset-locations
+              optional: true
+              items: [{key: plants.json, path: plants.json}]
