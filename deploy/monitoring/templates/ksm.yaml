@@ -1,4 +1,5 @@
 {{- $fluxScrape := .Values.fluxScrape | default dict -}}
+{{- $infraNodes := .Values.ksm.infraNodes | default list -}}
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -38,9 +39,37 @@ spec:
                   - key: kubernetes.io/hostname
                     operator: In
                     values:
+                      {{- if $infraNodes }}
+                      {{- range $infraNodes }}
+                      - {{ . | quote }}
+                      {{- end }}
+                      {{- else }}
                       - {{ .Values.nodes.a1 | quote }}
                       - {{ .Values.nodes.a2 | quote }}
+                      {{- end }}
+                  {{- if $infraNodes }}
+                  - key: jammy.io/role
+                    operator: In
+                    values:
+                      - infra
+                  {{- end }}
+          {{- if and $infraNodes .Values.ksm.infraPreferred }}
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 100
+              preference:
+                matchExpressions:
+                  - key: kubernetes.io/hostname
+                    operator: In
+                    values:
+                      - {{ .Values.ksm.infraPreferred | quote }}
+          {{- end }}
       tolerations:
+        {{- if $infraNodes }}
+        - key: jammy.io/role
+          operator: Equal
+          value: infra
+          effect: NoSchedule
+        {{- end }}
         - key: node.kubernetes.io/not-ready
           operator: Exists
           effect: NoExecute

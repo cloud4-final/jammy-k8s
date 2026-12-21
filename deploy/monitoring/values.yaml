@@ -28,6 +28,8 @@ vmagent:
 
 ksm:
   image: registry.k8s.io/kube-state-metrics/kube-state-metrics:v2.20.0
+  infraNodes: [] # Optional infra hostnames; replaces the app-node affinity.
+  infraPreferred: "" # Optional preferred hostname from infraNodes.
 
 natsExporter:
   image: natsio/prometheus-nats-exporter:0.20.3
