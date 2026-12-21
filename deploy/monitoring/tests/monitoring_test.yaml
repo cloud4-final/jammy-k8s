@@ -131,7 +131,7 @@ tests:
           content:
             key: kubernetes.io/hostname
             operator: In
-            values: [app-a1, app-a2]
+            values: [app-main, app-a1, app-a2]
       - equal:
           path: spec.template.spec.topologySpreadConstraints[0].topologyKey
           value: kubernetes.io/hostname
