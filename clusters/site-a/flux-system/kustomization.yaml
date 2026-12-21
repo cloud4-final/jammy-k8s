@@ -5,6 +5,7 @@ resources:
   - gotk-sync.yaml
   - vpa-sync.yaml
   - canary-sync.yaml
+  - descheduler-sync.yaml
 patches:
   - path: placement-patch.yaml
     target:

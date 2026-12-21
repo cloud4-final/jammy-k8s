@@ -65,6 +65,9 @@ spec:
           image: {{ include "jammy.image" (dict "root" . "image" "portal-web" "override" $portal.image) | quote }}
           imagePullPolicy: {{ $portal.imagePullPolicy }}
           ports: [{name: http, containerPort: 8080}, {name: admin, containerPort: {{ include "jammy.adminPort" . }}}]
+          lifecycle:
+            preStop:
+              sleep: {seconds: 5}
           readinessProbe:
             httpGet: {path: /healthz, port: http}
           livenessProbe:
