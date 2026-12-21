@@ -1,5 +1,9 @@
 site: jammy-a
 
+vmagent:
+  infraNodes:
+    a1: infra-a1
+
 alloyLogs:
   enabled: true
   memoryLimit: 192Mi

@@ -94,6 +94,27 @@ tests:
             name: VM_remoteWrite_label
             value: run_id=idle,arm=none
 
+  - it: starts the Site A transition with vmagent-a1 on infra-a1
+    template: vmagent-a1.yaml
+    values:
+      - ../values-site-a.yaml
+    asserts:
+      - equal: {path: 'spec.template.spec.nodeSelector["kubernetes.io/hostname"]', value: infra-a1}
+      - equal: {path: 'spec.template.spec.nodeSelector["jammy.io/role"]', value: infra}
+      - notExists: {path: spec.template.spec.affinity}
+
+  - it: pins vmagent-a2 to its infra override without requiring an app hostname
+    template: vmagent-a2.yaml
+    set:
+      vmagent.infraNodes.a2: infra-a2
+    asserts:
+      - equal: {path: 'spec.template.spec.nodeSelector["kubernetes.io/hostname"]', value: infra-a2}
+      - equal: {path: 'spec.template.spec.nodeSelector["jammy.io/role"]', value: infra}
+      - notExists: {path: spec.template.spec.affinity}
+      - contains:
+          path: spec.template.spec.tolerations
+          content: {key: jammy.io/role, operator: Equal, value: infra, effect: NoSchedule}
+
   - it: places kube-state-metrics on an app node with a 30 second failure toleration
     template: ksm.yaml
     asserts:

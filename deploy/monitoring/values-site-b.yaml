@@ -10,6 +10,8 @@ vmagent:
   names:
     a1: vmagent-b1
     a2: vmagent-b2
+  infraNodes:
+    a1: infra-b1
 
 natsExporter:
   spreadPerRevision: true
