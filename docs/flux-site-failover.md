@@ -131,6 +131,10 @@ Site A에는 `kube-system/descheduler` CronJob이 2분마다 돌며 `instruction
 - DR 전환·복귀: A 정지 단계에서 `jammy-platform`과 함께 정지하고, 두 거점을 재개할 때 같이 재개합니다.
 - 부하 시험, 노드가 Ready·NotReady를 반복할 때.
 
+각 Job은 시작할 때 Site A JetStream의 `raw-a1`·`raw-a2`에서 processor consumer의 `num_pending`과 `num_ack_pending`을 확인합니다. 각 스트림에서 60초 이내 지표가 있고 대기 0건·미ACK 1건 이하일 때 processor가 교체 대상에 들어갑니다. 상한을 넘거나 지표를 읽지 못하면 그 회차에는 processor만 제외되고, 다른 워크로드 재분산은 계속됩니다. 상한은 `clusters/site-a/descheduler/helmrelease.yaml`에 있습니다. 새 CronJob이나 processor 롤아웃 없이 기존 Job의 정책을 선택합니다.
+
+Job 로그에서 `Processor eviction skipped` 또는 `Processor eviction eligible`을 노드 복귀 시각·큐 지표와 대조합니다. 적체 중에는 processor 교체 0건, 해소 뒤에는 processor 재분산과 Ready 3개 이상을 확인합니다. 원복은 변경 커밋을 되돌려 Flux에 반영합니다. 이전 Job이 실행 중이면 완료 뒤 다음 Job의 설정을 확인합니다.
+
 Kustomization, HelmRelease, CronJob 순서로 정지합니다. CronJob만 정지하면 다음 Helm upgrade에서 Git 값(`suspend: false`)으로 돌아갑니다.
 
 ```sh

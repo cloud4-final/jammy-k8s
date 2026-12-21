@@ -14,6 +14,19 @@ spec:
         kind: HelmRepository
         name: descheduler
         namespace: flux-system
+  postRenderers:
+    - kustomize:
+        patches:
+          - target:
+              kind: CronJob
+              name: descheduler
+            patch: |
+              - op: test
+                path: /spec/jobTemplate/spec/template/spec/containers/0/args/0
+                value: --policy-config-file=/policy-dir/policy.yaml
+              - op: replace
+                path: /spec/jobTemplate/spec/template/spec/containers/0/args/0
+                value: --policy-config-file=/selected-policy/policy.yaml
   values:
     kind: CronJob
     schedule: "*/2 * * * *"
@@ -24,6 +37,73 @@ spec:
     failedJobsHistoryLimit: 3
     nodeSelector:
       jammy.io/role: app
+    automountServiceAccountToken: false
+    podSecurityContext:
+      fsGroup: 1000
+    extraServiceAccountVolumeMounts:
+      - name: kube-api-access
+        mountPath: /var/run/secrets/kubernetes.io/serviceaccount
+        readOnly: true
+      - name: selected-policy
+        mountPath: /selected-policy
+        readOnly: true
+    extraServiceAccountVolumes:
+      - name: kube-api-access
+        projected:
+          sources:
+            - serviceAccountToken:
+                path: token
+                expirationSeconds: 3600
+            - configMap:
+                name: kube-root-ca.crt
+                items:
+                  - key: ca.crt
+                    path: ca.crt
+            - downwardAPI:
+                items:
+                  - path: namespace
+                    fieldRef:
+                      fieldPath: metadata.namespace
+      - name: selected-policy
+        emptyDir:
+          medium: Memory
+          sizeLimit: 1Mi
+      - name: queue-guard
+        configMap:
+          name: descheduler-processor-queue-guard
+    initContainers:
+      - name: processor-queue-guard
+        image: docker.io/library/python:3.12-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016
+        command: [python3, -B, /queue-guard/queue_guard.py]
+        env:
+          - name: PROCESSOR_MAX_QUEUE_PER_STREAM
+            value: "0"
+          - name: PROCESSOR_MAX_ACK_PENDING_PER_STREAM
+            value: "1"
+        resources:
+          requests:
+            cpu: 25m
+            memory: 32Mi
+          limits:
+            memory: 128Mi
+        securityContext:
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          runAsNonRoot: true
+          runAsUser: 1000
+          capabilities:
+            drop: [ALL]
+          seccompProfile:
+            type: RuntimeDefault
+        volumeMounts:
+          - name: queue-guard
+            mountPath: /queue-guard
+            readOnly: true
+          - name: policy-volume
+            mountPath: /policy-dir
+            readOnly: true
+          - name: selected-policy
+            mountPath: /selected-policy
     resources:
       requests:
         cpu: 50m
