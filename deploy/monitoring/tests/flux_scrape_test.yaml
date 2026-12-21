@@ -23,7 +23,7 @@ tests:
           path: kind
           value: Role
 
-  - it: enables flux scraping for Site A values
+  - it: enables Flux and CoreDNS scraping for Site A values
     values:
       - ../values-site-a.yaml
     asserts:
@@ -32,8 +32,20 @@ tests:
           pattern: 'job_name: flux\n(?:.*\n)*?\s+regex: gotk_reconcile_duration_seconds_\(sum\|count\)'
         template: configmap-scrape.yaml
       - hasDocuments:
-          count: 10
+          count: 12
         template: rbac.yaml
+      - matchRegex:
+          path: data["scrape.yml"]
+          pattern: 'job_name: coredns\n(?:.*\n)*?\s+namespaces: \{names: \[kube-system\]\}'
+        template: configmap-scrape.yaml
+      - equal:
+          path: metadata.namespace
+          value: kube-system
+        template: rbac.yaml
+        documentSelector:
+          path: metadata.name
+          value: monitoring-vmagent-coredns-pod-sd
+          matchMany: true
 
   - it: enables flux scraping for Site B values
     values:

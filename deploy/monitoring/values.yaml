@@ -102,3 +102,7 @@ obs:
 fluxScrape:
   enabled: false
   namespace: flux-system
+
+# Scrape CoreDNS Pod metrics only; does not change DNS service routing.
+coreDNSScrape:
+  enabled: false

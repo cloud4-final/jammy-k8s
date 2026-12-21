@@ -1,3 +1,4 @@
+{{- $coreDNSScrape := and (eq .Values.site "jammy-a") ((.Values.coreDNSScrape | default dict).enabled) -}}
 {{- $obs := .Values.obs | default dict -}}
 {{- $fluxScrape := .Values.fluxScrape | default dict -}}
 {{- $infraNode := index (.Values.vmagent.infraNodes | default dict) "a2" -}}
@@ -19,13 +20,16 @@ spec:
   template:
     metadata:
       {{- $postgresTargets := or .Values.postgresExporter.primaryNode .Values.postgresExporter.replicaTargets }}
-      {{- if or $postgresTargets $fluxScrape.enabled }}
+      {{- if or $postgresTargets $fluxScrape.enabled $coreDNSScrape }}
       annotations:
         {{- if $postgresTargets }}
         checksum/postgres-targets: {{ .Values.postgresExporter | toJson | sha256sum | quote }}
         {{- end }}
         {{- if $fluxScrape.enabled }}
         checksum/flux-scrape: {{ $fluxScrape | toJson | sha256sum | quote }}
+        {{- end }}
+        {{- if $coreDNSScrape }}
+        checksum/coredns-scrape: {{ include (print $.Template.BasePath "/configmap-scrape.yaml") . | sha256sum | quote }}
         {{- end }}
       {{- end }}
       labels:
