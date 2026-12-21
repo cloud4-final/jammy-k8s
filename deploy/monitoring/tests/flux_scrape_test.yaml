@@ -45,6 +45,7 @@ tests:
         documentSelector:
           path: metadata.name
           value: monitoring-vmagent-coredns-pod-sd
+          matchMany: true
 
   - it: enables flux scraping for Site B values
     values:
