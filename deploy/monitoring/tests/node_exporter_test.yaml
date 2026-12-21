@@ -102,10 +102,39 @@ tests:
       - equal:
           path: spec.template.spec.containers[0].env[0].value
           value: 48MiB
-  - it: does not render the DaemonSet for Site B
-    template: node-exporter.yaml
+  - it: renders the DaemonSet and node_k8s job for Site B
     values:
       - ../values-site-b.yaml
     asserts:
       - hasDocuments:
-          count: 0
+          count: 1
+        template: node-exporter.yaml
+      - equal:
+          path: spec.template.spec.containers[0].ports[0].hostPort
+          value: 9100
+        template: node-exporter.yaml
+      - matchRegex:
+          path: data["scrape.yml"]
+          pattern: 'job_name: node_k8s\n\s+scrape_interval: 15s\n\s+kubernetes_sd_configs: \[\{role: node\}\]'
+        template: configmap-scrape.yaml
+      - matchRegex:
+          path: data["scrape.yml"]
+          pattern: 'replacement: "jammy-b"'
+        template: configmap-scrape.yaml
+  - it: scrapes db-b1 plus the two existing data targets for Site B
+    template: configmap-scrape.yaml
+    values:
+      - ../values-site-b.yaml
+    asserts:
+      - matchRegex:
+          path: data["scrape.yml"]
+          pattern: 'targets: \["db-b1:9100"\]\n\s+labels:\n\s+site: "jammy-b"\n\s+node: "db-b1"\n\s+target: "db-b1"'
+      - matchRegex:
+          path: data["scrape.yml"]
+          pattern: 'targets: \["db-b2:9100"\]'
+      - matchRegex:
+          path: data["scrape.yml"]
+          pattern: 'targets: \["js-b1:9100"\]'
+      - notMatchRegex:
+          path: data["scrape.yml"]
+          pattern: '(?s)node_datavm.*node: "(app|cp|infra)-b'
