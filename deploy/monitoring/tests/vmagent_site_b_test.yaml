@@ -10,13 +10,18 @@ release:
   name: monitoring
   namespace: monitoring
 tests:
-  - it: names the app-b1 collector vmagent-b1
+  - it: places only vmagent-b1 on the dedicated infra node
     template: vmagent-a1.yaml
     asserts:
       - equal: {path: metadata.name, value: vmagent-b1}
       - equal: {path: 'spec.selector.matchLabels["app.kubernetes.io/name"]', value: vmagent-b1}
       - equal: {path: 'spec.template.metadata.labels["app.kubernetes.io/name"]', value: vmagent-b1}
-      - equal: {path: 'spec.template.spec.nodeSelector["kubernetes.io/hostname"]', value: app-b1}
+      - equal: {path: 'spec.template.spec.nodeSelector["kubernetes.io/hostname"]', value: infra-b1}
+      - equal: {path: 'spec.template.spec.nodeSelector["jammy.io/role"]', value: infra}
+      - notExists: {path: spec.template.spec.affinity}
+      - contains:
+          path: spec.template.spec.tolerations
+          content: {key: jammy.io/role, operator: Equal, value: infra, effect: NoSchedule}
 
   - it: names the app-b2 collector vmagent-b2
     template: vmagent-a2.yaml
@@ -25,6 +30,7 @@ tests:
       - equal: {path: 'spec.selector.matchLabels["app.kubernetes.io/name"]', value: vmagent-b2}
       - equal: {path: 'spec.template.metadata.labels["app.kubernetes.io/name"]', value: vmagent-b2}
       - equal: {path: 'spec.template.spec.nodeSelector["kubernetes.io/hostname"]', value: app-b2}
+      - notExists: {path: 'spec.template.spec.nodeSelector["jammy.io/role"]'}
 
   - it: routes the per-agent Services to the renamed pods
     template: services.yaml

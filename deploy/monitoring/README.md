@@ -26,8 +26,11 @@ Live releases on 2026-12-10: Site A `monitoring` revision 10, Site B revision 8.
 - `federate.nodePort: 0` omits the optional `vm-federate` NodePort Service.
 
 The vm Deployment is pinned to `nodes.main` and uses a 10Gi `local-path` claim
-with 30-day retention. Each vmagent Deployment is pinned to its matching node
-(`nodes.a1`, `nodes.a2`). KSM is one replica; NATS and PostgreSQL exporters use
+with 30-day retention. Each vmagent Deployment defaults to its matching node
+(`nodes.a1`, `nodes.a2`). Set `vmagent.infraNodes.a1` or `vmagent.infraNodes.a2`
+to pin that collector to the specified infra hostname, require the
+`jammy.io/role=infra` label, and tolerate the matching `NoSchedule` taint.
+KSM is one replica; NATS and PostgreSQL exporters use
 two replicas spread across the `a1` and `a2` nodes with 30-second not-ready and
 unreachable tolerations.
 
@@ -40,8 +43,10 @@ The scrape jobs keep the names `jammy`, `nats`, `postgres`, `vm`,
 `kube-state-metrics`, `kubelet`, and `cadvisor`. Pod discovery is scoped to
 `jammy`. The `vm` job targets `vm:8428` and the two per-agent Services
 on port 8429. `vmagent.names.a1` and `vmagent.names.a2` set the Deployment
-and Service names. Site A uses `vmagent-a1` and `vmagent-a2`. Site B uses
-`vmagent-b1` on `app-b1` and `vmagent-b2` on `app-b2`.
+and Service names. The first rollout places Site A's `vmagent-a1` on
+`infra-a1` and Site B's `vmagent-b1` on `infra-b1`. Their peers,
+`vmagent-a2` and `vmagent-b2`, stay on `app-a2` and `app-b2` during
+that rollout.
 
 ## Values and Secrets
 

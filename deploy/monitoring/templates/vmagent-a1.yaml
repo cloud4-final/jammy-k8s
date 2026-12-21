@@ -1,5 +1,6 @@
 {{- $obs := .Values.obs | default dict -}}
 {{- $fluxScrape := .Values.fluxScrape | default dict -}}
+{{- $infraNode := index (.Values.vmagent.infraNodes | default dict) "a1" -}}
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -41,6 +42,10 @@ spec:
         fsGroup: 65534
       serviceAccountName: vmagent
       nodeSelector:
+        {{- if $infraNode }}
+        kubernetes.io/hostname: {{ $infraNode | quote }}
+        jammy.io/role: infra
+        {{- else }}
         kubernetes.io/hostname: {{ .Values.nodes.a1 | quote }}
       affinity:
         nodeAffinity:
@@ -52,7 +57,14 @@ spec:
                     values:
                       - {{ .Values.nodes.a1 | quote }}
                       - {{ .Values.nodes.a2 | quote }}
+        {{- end }}
       tolerations:
+        {{- if $infraNode }}
+        - key: jammy.io/role
+          operator: Equal
+          value: infra
+          effect: NoSchedule
+        {{- end }}
         - key: node.kubernetes.io/not-ready
           operator: Exists
           effect: NoExecute
