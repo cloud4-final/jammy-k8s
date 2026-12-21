@@ -18,8 +18,12 @@ natsExporter:
   targets:
     - {name: js-b1, port: 7777, url: http://js-b1:8222}
 
+nodeExporter:
+  enabled: true
+
 dataVmExporter:
   targets:
+    - {name: db-b1, address: db-b1:9100}
     - {name: db-b2, address: db-b2:9100}
     - {name: js-b1, address: js-b1:9100}
 
