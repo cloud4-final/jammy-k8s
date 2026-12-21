@@ -126,7 +126,7 @@ k -n jammy get deploy
 
 ## Site A descheduler 정지·재개
 
-Site A에는 `kube-system/descheduler` CronJob이 2분마다 돌며 `instruction-api`, `operator-dashboard`, `portal-publisher`, `portal-web`, `nats-exporter`, `postgres-exporter` 중 한 노드에 쏠린 Pod를 축출합니다(실행당 최대 4개, PDB 준수). 정지할 때:
+Site A에는 `kube-system/descheduler` CronJob이 2분마다 돌며 `instruction-api`, `operator-dashboard`, `portal-publisher`, `portal-web`, `processor`, `nats-exporter`, `postgres-exporter` 중 한 노드에 쏠린 Pod를 축출하고, 선호 노드(`app-a1`·`app-a2`)를 벗어난 `archiver-a1`·`archiver-a2`를 선호 노드로 돌려보냅니다(실행당 최대 4개, PDB 준수). 정지할 때:
 
 - DR 전환·복귀: A 정지 단계에서 `jammy-platform`과 함께 정지하고, 두 거점을 재개할 때 같이 재개합니다.
 - 부하 시험, 노드가 Ready·NotReady를 반복할 때.
