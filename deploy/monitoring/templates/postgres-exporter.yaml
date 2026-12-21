@@ -32,6 +32,9 @@ spec:
                   - key: kubernetes.io/hostname
                     operator: In
                     values:
+                      {{- if eq .Values.site "jammy-a" }}
+                      - {{ .Values.nodes.main | quote }}
+                      {{- end }}
                       - {{ .Values.nodes.a1 | quote }}
                       - {{ .Values.nodes.a2 | quote }}
       topologySpreadConstraints:
