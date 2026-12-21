@@ -74,6 +74,8 @@ kind: PersistentVolumeClaim
 metadata:
   name: vm-data
   namespace: {{ .Release.Namespace }}
+  annotations:
+    helm.sh/resource-policy: keep
   labels:
     app.kubernetes.io/name: vm
     app.kubernetes.io/instance: {{ .Release.Name }}
