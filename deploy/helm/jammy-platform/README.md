@@ -300,6 +300,8 @@ kubectl -n jammy get deployments,pods,services
 
 The Site A portal overlay also needs the `jammy-platform-portal-web` Secret (`PORTAL_USERS`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`) in `jammy` before this command.
 
+For an image that supports the status card and asset map, set `portalWeb.publicStatusURL` to the approved receiver's HTTP(S) `/public/status` URL. Set `portalWeb.assetSitesConfigMapName` to the name of a ConfigMap in the portal namespace containing the `plants.json` key. The portal loads the map data at startup, so roll the portal after changing the file. An absent map ConfigMap leaves the map hidden and does not prevent the portal from starting. Leave the values empty to keep these features disabled. Before enabling, verify the source is reachable from the portal Pod and its response contains only public status fields.
+
 Helm runs the migration Job before install and upgrade. To render instead, pass the same values and flags to `helm template`. Add `--show-only templates/job-migrate.yaml` to render just the Job, or `--set migrate.enabled=false` to render the workloads without the Job. Run the Job and wait for it to complete before applying the workloads.
 
 ## Verification

@@ -288,6 +288,9 @@ portalWeb:
   imagePullPolicy: IfNotPresent
   nodeSelector: {}
   secretName: jammy-platform-portal-web
+  # Optional public incident status receiver and map data ConfigMap.
+  publicStatusURL: ""
+  assetSitesConfigMapName: ""
   reports:
     bucket: jammy-reports
     prefix: ""
