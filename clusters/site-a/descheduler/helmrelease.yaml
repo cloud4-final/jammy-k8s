@@ -64,10 +64,40 @@ spec:
                         - operator-dashboard
                         - portal-publisher
                         - portal-web
+                        - processor
           plugins:
             balance:
               enabled:
                 - RemovePodsViolatingTopologySpreadConstraint
+        - name: archiver
+          pluginConfig:
+            - name: DefaultEvictor
+              args:
+                nodeFit: true
+                minReplicas: 1
+                podProtections:
+                  defaultDisabled:
+                    - PodsWithLocalStorage
+                  extraEnabled:
+                    - PodsWithPVC
+            - name: RemovePodsViolatingNodeAffinity
+              args:
+                nodeAffinityType:
+                  - preferredDuringSchedulingIgnoredDuringExecution
+                namespaces:
+                  include:
+                    - jammy
+                labelSelector:
+                  matchExpressions:
+                    - key: app.kubernetes.io/component
+                      operator: In
+                      values:
+                        - archiver-a1
+                        - archiver-a2
+          plugins:
+            deschedule:
+              enabled:
+                - RemovePodsViolatingNodeAffinity
         - name: monitoring
           pluginConfig:
             - name: DefaultEvictor
