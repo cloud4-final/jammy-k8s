@@ -28,6 +28,9 @@ spec:
   - kind: Secret
     name: jammy-platform-private-values
     valuesKey: values.yaml
+  values:
+    portalWeb:
+      image: ghcr.io/cloud4-final/jammy-application/portal-web:0.1.0-c98c99a
   install:
     serverSideApply: false
     disableTakeOwnership: true
