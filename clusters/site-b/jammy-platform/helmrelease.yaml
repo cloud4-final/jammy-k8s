@@ -10,7 +10,7 @@ spec:
   interval: 10m
   timeout: 10m
   suspend: false
-  maxHistory: 0
+  maxHistory: 10
   releaseName: jammy-platform
   targetNamespace: jammy
   storageNamespace: jammy
