@@ -103,10 +103,10 @@ tests:
       - equal: {path: 'spec.template.spec.nodeSelector["jammy.io/role"]', value: infra}
       - notExists: {path: spec.template.spec.affinity}
 
-  - it: pins vmagent-a2 to its infra override without requiring an app hostname
+  - it: places Site A vmagent-a2 on infra-a2 without requiring an app hostname
     template: vmagent-a2.yaml
-    set:
-      vmagent.infraNodes.a2: infra-a2
+    values:
+      - ../values-site-a.yaml
     asserts:
       - equal: {path: 'spec.template.spec.nodeSelector["kubernetes.io/hostname"]', value: infra-a2}
       - equal: {path: 'spec.template.spec.nodeSelector["jammy.io/role"]', value: infra}

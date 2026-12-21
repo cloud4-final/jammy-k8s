@@ -3,6 +3,7 @@ site: jammy-a
 vmagent:
   infraNodes:
     a1: infra-a1
+    a2: infra-a2
 
 alloyLogs:
   enabled: true

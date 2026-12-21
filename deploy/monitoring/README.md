@@ -43,10 +43,9 @@ The scrape jobs keep the names `jammy`, `nats`, `postgres`, `vm`,
 `kube-state-metrics`, `kubelet`, and `cadvisor`. Pod discovery is scoped to
 `jammy`. The `vm` job targets `vm:8428` and the two per-agent Services
 on port 8429. `vmagent.names.a1` and `vmagent.names.a2` set the Deployment
-and Service names. The first rollout places Site A's `vmagent-a1` on
-`infra-a1` and Site B's `vmagent-b1` on `infra-b1`. Their peers,
-`vmagent-a2` and `vmagent-b2`, stay on `app-a2` and `app-b2` during
-that rollout.
+and Service names. Site A's `vmagent-a1` and `vmagent-a2` run on `infra-a1` and
+`infra-a2`. Site B's `vmagent-b1` runs on `infra-b1`; `vmagent-b2` stays
+on `app-b2`.
 
 ## Values and Secrets
 
