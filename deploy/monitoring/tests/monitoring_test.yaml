@@ -138,6 +138,28 @@ tests:
             effect: NoExecute
             tolerationSeconds: 30
 
+  - it: prefers infra-main for Site A kube-state-metrics with infra fallback
+    template: ksm.yaml
+    documentIndex: 0
+    values:
+      - ../values-site-a.yaml
+    asserts:
+      - equal: {path: spec.replicas, value: 1}
+      - notExists: {path: spec.template.spec.nodeSelector}
+      - contains:
+          path: spec.template.spec.affinity.nodeAffinity.requiredDuringSchedulingIgnoredDuringExecution.nodeSelectorTerms[0].matchExpressions
+          content: {key: kubernetes.io/hostname, operator: In, values: [infra-main, infra-a1, infra-a2]}
+      - contains:
+          path: spec.template.spec.affinity.nodeAffinity.requiredDuringSchedulingIgnoredDuringExecution.nodeSelectorTerms[0].matchExpressions
+          content: {key: jammy.io/role, operator: In, values: [infra]}
+      - equal:
+          path: spec.template.spec.affinity.nodeAffinity.preferredDuringSchedulingIgnoredDuringExecution[0].preference.matchExpressions[0].values
+          value: [infra-main]
+      - contains:
+          path: spec.template.spec.tolerations
+          content: {key: jammy.io/role, operator: Equal, value: infra, effect: NoSchedule}
+      - equal: {path: 'spec.template.spec.containers[0].resources.requests.memory', value: 64Mi}
+
   - it: spreads two nats exporters across app nodes with the legacy image
     template: nats-exporter.yaml
     asserts:

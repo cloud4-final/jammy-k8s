@@ -5,6 +5,10 @@ vmagent:
     a1: infra-a1
     a2: infra-a2
 
+ksm:
+  infraNodes: [infra-main, infra-a1, infra-a2]
+  infraPreferred: infra-main
+
 alloyLogs:
   enabled: true
   memoryLimit: 192Mi

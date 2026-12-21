@@ -3,6 +3,7 @@ templates:
   - vmagent-a1.yaml
   - vmagent-a2.yaml
   - services.yaml
+  - ksm.yaml
   - configmap-scrape.yaml
 values:
   - ../values-site-b.yaml
@@ -53,3 +54,11 @@ tests:
       - matchRegex:
           path: 'data["scrape.yml"]'
           pattern: 'targets: \["vmagent-b2:8429"\]\s+labels: \{site: "jammy-b", target: vmagent-b2\}'
+
+  - it: keeps Site B kube-state-metrics on app nodes
+    template: ksm.yaml
+    asserts:
+      - notContains:
+          path: spec.template.spec.tolerations
+          content: {key: jammy.io/role, operator: Equal, value: infra, effect: NoSchedule}
+      - notExists: {path: spec.template.spec.affinity.nodeAffinity.preferredDuringSchedulingIgnoredDuringExecution}
