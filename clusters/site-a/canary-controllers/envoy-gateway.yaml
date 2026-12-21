@@ -55,7 +55,12 @@ spec:
       replicas: 2
       pod:
         nodeSelector:
-          jammy.io/role: app
+          jammy.io/role: infra
+        tolerations:
+          - key: jammy.io/role
+            operator: Equal
+            value: infra
+            effect: NoSchedule
         topologySpreadConstraints:
           - maxSkew: 1
             topologyKey: kubernetes.io/hostname
