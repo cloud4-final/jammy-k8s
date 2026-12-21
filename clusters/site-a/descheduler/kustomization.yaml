@@ -3,3 +3,10 @@ kind: Kustomization
 resources:
   - source.yaml
   - helmrelease.yaml
+configMapGenerator:
+  - name: descheduler-processor-queue-guard
+    namespace: kube-system
+    files:
+      - queue_guard.py
+    options:
+      disableNameSuffixHash: true
