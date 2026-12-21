@@ -63,6 +63,8 @@ k -n jammy get helmrelease.helm.toolkit.fluxcd.io jammy-platform -o jsonpath='{.
 
 통과 기준: 첫 줄 `true`, 둘째 줄 `true`만 출력(뒤에 `True`가 없음). `True`가 있으면 진행 중인 upgrade가 끝날 때까지 기다리고 replicas를 다시 확인합니다.
 
+Site A에서는 [descheduler](#site-a-descheduler-정지재개)도 같이 정지합니다.
+
 ## A 접속 직후 확인
 
 장애 전에 main에 들어갔지만 A에 아직 적용되지 않은 commit이 있으면, A가 켜진 직후 정지하기 전에 upgrade가 돌 수 있습니다. 정지한 다음 바로 최신 Helm revision의 시각과 앱 개수를 확인합니다.
@@ -121,3 +123,29 @@ k -n jammy get deploy
 ```
 
 통과 기준: 두 줄 모두 `false True`, Deployment 개수가 위 표와 같고, 개수가 1 이상인 앱은 전부 Ready입니다. 평시 0인 B 앱(dispatcher, processor, archiver-b, portal-publisher)은 `0/0`이 정상입니다. `for` 줄은 bash에서 실행합니다.
+
+## Site A descheduler 정지·재개
+
+Site A에는 `kube-system/descheduler` CronJob이 2분마다 돌며 `instruction-api`, `operator-dashboard`, `portal-publisher`, `portal-web`, `nats-exporter`, `postgres-exporter` 중 한 노드에 쏠린 Pod를 축출합니다(실행당 최대 4개, PDB 준수). 정지할 때:
+
+- DR 전환·복귀: A 정지 단계에서 `jammy-platform`과 함께 정지하고, 두 거점을 재개할 때 같이 재개합니다.
+- 부하 시험, 노드가 Ready·NotReady를 반복할 때.
+
+Kustomization, HelmRelease, CronJob 순서로 정지합니다. CronJob만 정지하면 다음 Helm upgrade에서 Git 값(`suspend: false`)으로 돌아갑니다.
+
+```sh
+dsus() { # true|false
+  k -n flux-system patch kustomization.kustomize.toolkit.fluxcd.io descheduler --type=merge -p "{\"spec\":{\"suspend\":$1}}" &&
+  k -n kube-system patch helmrelease.helm.toolkit.fluxcd.io descheduler --type=merge -p "{\"spec\":{\"suspend\":$1}}" &&
+  k -n kube-system patch cronjob descheduler --type=merge -p "{\"spec\":{\"suspend\":$1}}"
+}
+dsus true
+k -n kube-system get cronjob descheduler -o jsonpath='{.spec.suspend}{"\n"}'
+k -n kube-system get jobs | grep descheduler
+```
+
+통과 기준: `true`, 실행 중(`Running`)인 descheduler Job 없음. 실행 중이면 끝날 때까지 기다립니다(최대 90초).
+
+재개는 `dsus false`입니다. 재개 직후 첫 실행에서 쏠려 있던 Pod가 축출됩니다.
+
+완전히 제거할 때는 `k -n flux-system delete kustomization.kustomize.toolkit.fluxcd.io descheduler`입니다. `prune: true`라 HelmRelease, HelmRepository, CronJob이 같이 지워집니다. 이 경우 `clusters/site-a/flux-system/kustomization.yaml`의 `descheduler-sync.yaml`도 Git에서 빼야 다음 bootstrap 반영 때 다시 생기지 않습니다.
