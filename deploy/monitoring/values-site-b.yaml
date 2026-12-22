@@ -13,7 +13,11 @@ vmagent:
   infraNodes:
     a1: infra-b1
 
+ksm:
+  infraNodes: [infra-b1]
+
 natsExporter:
+  infraNodes: [infra-b1, app-b2]
   spreadPerRevision: true
   targets:
     - {name: js-b1, port: 7777, url: http://js-b1:8222}
@@ -34,6 +38,7 @@ vm:
 postgresExporter:
   dsnSecretName: pg-mon-b
   dsnSecretKey: DATA_SOURCE_NAME
+  infraNodes: [infra-b1, app-b2]
   spreadPerRevision: true
 
 alloyLogs:
