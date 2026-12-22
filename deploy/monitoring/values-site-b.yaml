@@ -35,6 +35,10 @@ vm:
   storageClassName: local-path
   storage: 10Gi
 
+airflowExporter:
+  targets:
+    - {name: airflow-b1, address: airflow-b1-statsd.airflow-test.svc.cluster.local:9102}
+
 postgresExporter:
   dsnSecretName: pg-mon-b
   dsnSecretKey: DATA_SOURCE_NAME
