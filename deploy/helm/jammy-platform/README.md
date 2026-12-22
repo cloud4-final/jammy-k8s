@@ -62,7 +62,7 @@ Go pipeline services set `GOMEMLIMIT` from `goMemLimit` (ingest `1800MiB` with a
 
 ### Site A raw Interest retention
 
-Site A expects `raw-a1` and `raw-a2` to use Interest retention with discard-old, 6 GiB and 6 hours per stream. The chart passes these settings to ingest-go and the stream owner applies them in JetStream. Ingest reports mismatches on existing streams and requires the owner to provision a missing Interest stream.
+Site A expects `raw-a1` and `raw-a2` to use Interest retention with discard-new, 6 GiB and 6 hours per stream. The chart passes these settings to ingest-go and the stream owner applies them in JetStream. Ingest reports mismatches on existing streams and requires the owner to provision a missing Interest stream.
 
 Before switching retention or recreating either stream, pause publishing and verify both `archiver` and `processor` durable pull consumers on that stream. For a new stream, the owner must provision it, then provision both durables before allowing ingest to publish. Use `nats stream info <stream> --json` to verify the stream configuration and `nats consumer info <stream> <durable> --json` for each durable. Use explicit ACK and the matching raw subject (`jammy.raw.raw-a1` or `jammy.raw.raw-a2`). When switching an existing stream, verify the durable ACK positions and pending backlog before and after the switch, and keep a verified recovery point.
 

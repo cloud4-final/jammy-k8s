@@ -54,11 +54,11 @@ tests:
         documentIndex: 1
       - contains:
           path: spec.template.spec.containers[0].env
-          content: {name: JS_DISCARD, value: old}
+          content: {name: JS_DISCARD, value: new}
         documentIndex: 0
       - contains:
           path: spec.template.spec.containers[0].env
-          content: {name: JS_DISCARD, value: old}
+          content: {name: JS_DISCARD, value: new}
         documentIndex: 1
       - contains:
           path: spec.template.spec.containers[0].env

@@ -79,7 +79,7 @@ ingest:
     maxAge: 6h
     maxBytes: 6GiB
     retention: interest
-    discard: old
+    discard: new
     quarantine:
       replicas: 3
       maxAge: 168h

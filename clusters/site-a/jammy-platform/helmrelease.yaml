@@ -31,6 +31,9 @@ spec:
   values:
     portalWeb:
       image: ghcr.io/cloud4-final/jammy-application/portal-web:0.1.0-c98c99a
+    ingest:
+      jetstream:
+        discard: new
   install:
     serverSideApply: false
     disableTakeOwnership: true
