@@ -36,3 +36,20 @@ tests:
             labelSelector:
               matchLabels:
                 app.kubernetes.io/name: nats-exporter
+      - contains:
+          path: spec.template.spec.affinity.nodeAffinity.requiredDuringSchedulingIgnoredDuringExecution.nodeSelectorTerms[0].matchExpressions
+          content: {key: kubernetes.io/hostname, operator: In, values: [infra-b1, app-b2]}
+      - contains:
+          path: spec.template.spec.tolerations
+          content: {key: jammy.io/role, operator: Equal, value: infra, effect: NoSchedule}
+
+  - it: places Site A nats-exporter on infra nodes with infra toleration
+    values:
+      - ../values-site-a.yaml
+    asserts:
+      - contains:
+          path: spec.template.spec.affinity.nodeAffinity.requiredDuringSchedulingIgnoredDuringExecution.nodeSelectorTerms[0].matchExpressions
+          content: {key: kubernetes.io/hostname, operator: In, values: [infra-main, infra-a1, infra-a2]}
+      - contains:
+          path: spec.template.spec.tolerations
+          content: {key: jammy.io/role, operator: Equal, value: infra, effect: NoSchedule}

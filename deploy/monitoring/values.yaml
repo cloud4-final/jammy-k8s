@@ -33,6 +33,7 @@ ksm:
 
 natsExporter:
   image: natsio/prometheus-nats-exporter:0.20.3
+  infraNodes: [] # Optional target hostnames; replaces default app-node affinity.
   limits: {cpu: 250m, memory: 128Mi}
   spreadPerRevision: false
   targets:
@@ -42,6 +43,7 @@ natsExporter:
 
 postgresExporter:
   image: quay.io/prometheuscommunity/postgres-exporter:v0.21.1
+  infraNodes: [] # Optional target hostnames; replaces default app-node affinity.
   limits: {cpu: 250m, memory: 256Mi}
   spreadPerRevision: false
   dsnSecretName: pg-mon

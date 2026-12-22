@@ -24,40 +24,7 @@ spec:
           type: RuntimeDefault
         runAsNonRoot: true
         runAsUser: 65534
-      affinity:
-        nodeAffinity:
-          requiredDuringSchedulingIgnoredDuringExecution:
-            nodeSelectorTerms:
-              - matchExpressions:
-                  - key: kubernetes.io/hostname
-                    operator: In
-                    values:
-                      {{- if eq .Values.site "jammy-a" }}
-                      - {{ .Values.nodes.main | quote }}
-                      {{- end }}
-                      - {{ .Values.nodes.a1 | quote }}
-                      - {{ .Values.nodes.a2 | quote }}
-      topologySpreadConstraints:
-        - maxSkew: 1
-          topologyKey: kubernetes.io/hostname
-          whenUnsatisfiable: DoNotSchedule
-          nodeTaintsPolicy: Honor
-          {{- if .Values.postgresExporter.spreadPerRevision }}
-          matchLabelKeys:
-            - pod-template-hash
-          {{- end }}
-          labelSelector:
-            matchLabels:
-              app.kubernetes.io/name: postgres-exporter
-      tolerations:
-        - key: node.kubernetes.io/not-ready
-          operator: Exists
-          effect: NoExecute
-          tolerationSeconds: 30
-        - key: node.kubernetes.io/unreachable
-          operator: Exists
-          effect: NoExecute
-          tolerationSeconds: 30
+      {{- include "monitoring.exporterScheduling" (dict "root" . "name" "postgres-exporter" "infraNodes" .Values.postgresExporter.infraNodes "spreadPerRevision" .Values.postgresExporter.spreadPerRevision) | nindent 6 }}
       containers:
         - name: postgres-exporter
           image: {{ .Values.postgresExporter.image | quote }}

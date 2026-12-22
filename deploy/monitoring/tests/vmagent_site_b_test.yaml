@@ -55,10 +55,14 @@ tests:
           path: 'data["scrape.yml"]'
           pattern: 'targets: \["vmagent-b2:8429"\]\s+labels: \{site: "jammy-b", target: vmagent-b2\}'
 
-  - it: keeps Site B kube-state-metrics on app nodes
+  - it: places Site B kube-state-metrics on infra-b1
     template: ksm.yaml
+    documentIndex: 0
     asserts:
-      - notContains:
+      - contains:
+          path: spec.template.spec.affinity.nodeAffinity.requiredDuringSchedulingIgnoredDuringExecution.nodeSelectorTerms[0].matchExpressions
+          content: {key: kubernetes.io/hostname, operator: In, values: [infra-b1]}
+      - contains:
           path: spec.template.spec.tolerations
           content: {key: jammy.io/role, operator: Equal, value: infra, effect: NoSchedule}
       - notExists: {path: spec.template.spec.affinity.nodeAffinity.preferredDuringSchedulingIgnoredDuringExecution}

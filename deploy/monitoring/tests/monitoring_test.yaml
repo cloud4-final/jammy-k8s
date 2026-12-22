@@ -158,6 +158,23 @@ tests:
       - contains:
           path: spec.template.spec.tolerations
           content: {key: jammy.io/role, operator: Equal, value: infra, effect: NoSchedule}
+
+  - it: places Site B kube-state-metrics on infra-b1
+    template: ksm.yaml
+    documentIndex: 0
+    values:
+      - ../values-site-b.yaml
+    asserts:
+      - equal: {path: spec.replicas, value: 1}
+      - contains:
+          path: spec.template.spec.affinity.nodeAffinity.requiredDuringSchedulingIgnoredDuringExecution.nodeSelectorTerms[0].matchExpressions
+          content: {key: kubernetes.io/hostname, operator: In, values: [infra-b1]}
+      - contains:
+          path: spec.template.spec.affinity.nodeAffinity.requiredDuringSchedulingIgnoredDuringExecution.nodeSelectorTerms[0].matchExpressions
+          content: {key: jammy.io/role, operator: In, values: [infra]}
+      - contains:
+          path: spec.template.spec.tolerations
+          content: {key: jammy.io/role, operator: Equal, value: infra, effect: NoSchedule}
       - equal: {path: 'spec.template.spec.containers[0].resources.requests.memory', value: 64Mi}
 
   - it: spreads two nats exporters across app nodes with the legacy image
