@@ -43,12 +43,6 @@ spec:
         OTEL_LOGS_EXPORTER: none
         OTEL_TRACES_SAMPLER: parentbased_traceidratio
         OTEL_TRACES_SAMPLER_ARG: "0.1"
-    ingest:
-      resources:
-        requests: {cpu: 500m, memory: 256Mi}
-    archiver:
-      resources:
-        requests: {cpu: 700m, memory: 600Mi}
   install:
     serverSideApply: false
     disableTakeOwnership: true

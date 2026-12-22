@@ -82,8 +82,6 @@ ingest:
   instanceSpread: true
   nodeSelector:
     jammy.io/role: app
-  resources:
-    requests: {cpu: 500m, memory: 256Mi}
   jetstream:
     replicas: 3
     maxAge: 6h
@@ -132,8 +130,6 @@ archiver:
   instanceSpreadTopologyKey: jammy.io/host
   nodeSelector:
     jammy.io/role: app
-  resources:
-    requests: {cpu: 700m, memory: 600Mi}
   instances:
     - name: a1
       stream: raw-a1
