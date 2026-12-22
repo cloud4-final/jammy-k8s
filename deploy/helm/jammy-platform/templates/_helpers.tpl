@@ -390,6 +390,11 @@ credential_process = {{ if .useSystemTrust }}AWS_CA_BUNDLE= {{ end }}{{ .helperP
     {{- $_ := set $env "ARCHIVE_SECONDARY_STREAM" . }}
   {{- end }}
 {{- end }}
+{{- if $awsPortalOnly }}
+  {{- range $key := list "S3_BUCKET" "S3_PREFIX" "S3_ENDPOINT" "S3_REGION" "S3_FORCE_PATH_STYLE" "AWS_CA_BUNDLE" }}
+    {{- $_ := unset $env $key }}
+  {{- end }}
+{{- end }}
 {{- if $awsPortal }}
   {{- if not $awsRolesAnywhere }}
     {{- fail "portal-publisher.awsPortal requires portal-publisher.aws.rolesAnywhere.enabled" }}
