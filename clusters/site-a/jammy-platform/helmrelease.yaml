@@ -31,6 +31,24 @@ spec:
   values:
     portalWeb:
       image: ghcr.io/cloud4-final/jammy-application/portal-web:0.1.0-c98c99a
+    instruction-api:
+      env:
+        OTEL_EXPORTER_OTLP_ENDPOINT: http://alloy-otlp.monitoring.svc.cluster.local:4317
+        OTEL_LOGS_EXPORTER: none
+        OTEL_TRACES_SAMPLER: parentbased_traceidratio
+        OTEL_TRACES_SAMPLER_ARG: "0.1"
+    dispatcher:
+      env:
+        OTEL_EXPORTER_OTLP_ENDPOINT: http://alloy-otlp.monitoring.svc.cluster.local:4317
+        OTEL_LOGS_EXPORTER: none
+        OTEL_TRACES_SAMPLER: parentbased_traceidratio
+        OTEL_TRACES_SAMPLER_ARG: "0.1"
+    ingest:
+      resources:
+        requests: {cpu: 500m, memory: 256Mi}
+    archiver:
+      resources:
+        requests: {cpu: 700m, memory: 600Mi}
   install:
     serverSideApply: false
     disableTakeOwnership: true

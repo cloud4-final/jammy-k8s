@@ -44,6 +44,10 @@ instruction-api:
     nodePort: 30080
   env:
     DB_POOL_MAX: "4"
+    OTEL_EXPORTER_OTLP_ENDPOINT: http://alloy-otlp.monitoring.svc.cluster.local:4317
+    OTEL_LOGS_EXPORTER: none
+    OTEL_TRACES_SAMPLER: parentbased_traceidratio
+    OTEL_TRACES_SAMPLER_ARG: "0.1"
 
 operator-dashboard:
   enabled: true
@@ -68,12 +72,18 @@ dispatcher:
     DB_POOL_MAX: "4"
     LEASE_MODE: disabled
     PLANT_GATEWAY_URL: ""
+    OTEL_EXPORTER_OTLP_ENDPOINT: http://alloy-otlp.monitoring.svc.cluster.local:4317
+    OTEL_LOGS_EXPORTER: none
+    OTEL_TRACES_SAMPLER: parentbased_traceidratio
+    OTEL_TRACES_SAMPLER_ARG: "0.1"
 
 ingest:
   impl: go
   instanceSpread: true
   nodeSelector:
     jammy.io/role: app
+  resources:
+    requests: {cpu: 500m, memory: 256Mi}
   jetstream:
     replicas: 3
     maxAge: 6h
@@ -122,6 +132,8 @@ archiver:
   instanceSpreadTopologyKey: jammy.io/host
   nodeSelector:
     jammy.io/role: app
+  resources:
+    requests: {cpu: 700m, memory: 600Mi}
   instances:
     - name: a1
       stream: raw-a1
