@@ -393,6 +393,7 @@ credential_process = {{ if .useSystemTrust }}AWS_CA_BUNDLE= {{ end }}{{ .helperP
 {{- if $awsPortalOnly }}
   {{- range $key := list "S3_BUCKET" "S3_PREFIX" "S3_ENDPOINT" "S3_REGION" "S3_FORCE_PATH_STYLE" "AWS_CA_BUNDLE" }}
     {{- $_ := unset $env $key }}
+    {{- $_ := unset $env (printf "%s_FILE" $key) }}
   {{- end }}
 {{- end }}
 {{- if $awsPortal }}

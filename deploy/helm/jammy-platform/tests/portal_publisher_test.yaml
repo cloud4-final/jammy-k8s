@@ -143,6 +143,12 @@ tests:
       global.image.tag: 0.1.0-0000000
       dispatcher.env.PLANT_GATEWAY_URL: http://127.0.0.1:8080
       portal-publisher.env.S3_BUCKET: legacy-bucket
+      portal-publisher.env.S3_BUCKET_FILE: /legacy/s3_bucket
+      portal-publisher.env.S3_PREFIX_FILE: /legacy/s3_prefix
+      portal-publisher.env.S3_ENDPOINT_FILE: /legacy/s3_endpoint
+      portal-publisher.env.S3_REGION_FILE: /legacy/s3_region
+      portal-publisher.env.S3_FORCE_PATH_STYLE_FILE: /legacy/s3_force_path_style
+      portal-publisher.env.AWS_CA_BUNDLE_FILE: /legacy/aws_ca_bundle
       portal-publisher.aws.rolesAnywhere.image: ghcr.io/example/portal-publisher@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
       portal-publisher.aws.rolesAnywhere.trustAnchorArn: arn:aws:rolesanywhere:ap-northeast-2:000000000000:trust-anchor/example-anchor
       portal-publisher.aws.rolesAnywhere.profileArn: arn:aws:rolesanywhere:ap-northeast-2:000000000000:profile/example-profile
@@ -154,4 +160,28 @@ tests:
       - notContains:
           path: spec.template.spec.containers[0].env
           content: {name: S3_BUCKET}
+          any: true
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          content: {name: S3_BUCKET_FILE}
+          any: true
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          content: {name: S3_PREFIX_FILE}
+          any: true
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          content: {name: S3_ENDPOINT_FILE}
+          any: true
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          content: {name: S3_REGION_FILE}
+          any: true
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          content: {name: S3_FORCE_PATH_STYLE_FILE}
+          any: true
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          content: {name: AWS_CA_BUNDLE_FILE}
           any: true
