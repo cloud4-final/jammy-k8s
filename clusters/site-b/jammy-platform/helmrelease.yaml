@@ -28,6 +28,11 @@ spec:
   - kind: Secret
     name: jammy-platform-private-values
     valuesKey: values.yaml
+  values:
+    dispatcher:
+      aws:
+        rolesAnywhere:
+          image: ghcr.io/cloud4-final/jammy-application/dispatcher@sha256:85ee3a4f168b70bab9080c939f8bde247745c1f40d7ece3fdb30f9e032a5313f
   install:
     serverSideApply: false
     disableTakeOwnership: true
