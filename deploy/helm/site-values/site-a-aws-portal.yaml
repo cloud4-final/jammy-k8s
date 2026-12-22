@@ -1,0 +1,17 @@
+portal-publisher:
+  awsPortal:
+    enabled: true
+    bucket: jammy-hybrid-portal-2026
+    region: ap-northeast-2
+    leaseTable: jammy-lease
+    leaseHolder: A
+  aws:
+    rolesAnywhere:
+      enabled: true
+      region: ap-northeast-2
+      profile: jammy-portal-publisher
+      image: ""
+      certSecretName: jammy-portal-publisher-a-cert
+      trustAnchorArn: ""
+      profileArn: ""
+      roleArn: ""

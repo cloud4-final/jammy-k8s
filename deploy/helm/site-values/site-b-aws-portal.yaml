@@ -1,0 +1,24 @@
+operator-dashboard:
+  service:
+    type: NodePort
+    nodePort: 30081
+
+portal-publisher:
+  enabled: true
+  replicas: 0
+  awsPortal:
+    enabled: true
+    bucket: jammy-hybrid-portal-2026
+    region: ap-northeast-2
+    leaseTable: jammy-lease
+    leaseHolder: B
+  aws:
+    rolesAnywhere:
+      enabled: true
+      region: ap-northeast-2
+      profile: jammy-portal-publisher
+      image: ""
+      certSecretName: jammy-portal-publisher-b-cert
+      trustAnchorArn: ""
+      profileArn: ""
+      roleArn: ""

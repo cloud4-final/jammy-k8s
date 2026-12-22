@@ -26,3 +26,65 @@ tests:
       - equal:
           path: spec.strategy.type
           value: RollingUpdate
+  - it: aws_portal_with_roles_anywhere_mounts_config_and_keeps_garage_secret
+    values:
+      - ../values-split.yaml
+      - site-values.yaml
+    set:
+      global.s3.existingSecret: jammy-meter-s3
+      portal-publisher.awsPortal.enabled: true
+      portal-publisher.awsPortal.bucket: jammy-hybrid-portal-2026
+      portal-publisher.awsPortal.region: ap-northeast-2
+      portal-publisher.awsPortal.leaseTable: jammy-lease
+      portal-publisher.awsPortal.leaseHolder: A
+      portal-publisher.aws.rolesAnywhere.enabled: true
+      portal-publisher.aws.rolesAnywhere.image: ghcr.io/example/portal-publisher@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+      portal-publisher.aws.rolesAnywhere.region: ap-northeast-2
+      portal-publisher.aws.rolesAnywhere.trustAnchorArn: arn:aws:rolesanywhere:ap-northeast-2:000000000000:trust-anchor/example-anchor
+      portal-publisher.aws.rolesAnywhere.profileArn: arn:aws:rolesanywhere:ap-northeast-2:000000000000:profile/example-profile
+      portal-publisher.aws.rolesAnywhere.roleArn: arn:aws:iam::000000000000:role/jammy-portal-publisher-a
+    documentSelector:
+      path: metadata.labels["app.kubernetes.io/component"]
+      value: portal-publisher
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: PORTAL_AWS_BUCKET, value: jammy-hybrid-portal-2026}
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: PORTAL_AWS_REGION, value: ap-northeast-2}
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: PORTAL_AWS_LEASE_TABLE, value: jammy-lease}
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: PORTAL_AWS_LEASE_HOLDER, value: A}
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: PORTAL_AWS_PROFILE, value: jammy-portal-publisher}
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: AWS_ACCESS_KEY_ID
+            valueFrom:
+              secretKeyRef: {name: jammy-meter-s3, key: AWS_ACCESS_KEY_ID}
+      - contains:
+          path: spec.template.spec.containers[0].volumeMounts
+          content: {name: portal-publisher-aws-config, mountPath: /etc/jammy/aws, readOnly: true}
+      - contains:
+          path: spec.template.spec.containers[0].volumeMounts
+          content: {name: portal-publisher-aws-cert, mountPath: /etc/jammy/aws-cert, readOnly: true}
+  - it: aws_portal_roles_anywhere_requires_aws_portal_enabled
+    values:
+      - ../values-split.yaml
+      - site-values.yaml
+    set:
+      portal-publisher.aws.rolesAnywhere.enabled: true
+      portal-publisher.aws.rolesAnywhere.image: ghcr.io/example/portal-publisher@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+      portal-publisher.aws.rolesAnywhere.region: ap-northeast-2
+      portal-publisher.aws.rolesAnywhere.trustAnchorArn: arn:aws:rolesanywhere:ap-northeast-2:000000000000:trust-anchor/example-anchor
+      portal-publisher.aws.rolesAnywhere.profileArn: arn:aws:rolesanywhere:ap-northeast-2:000000000000:profile/example-profile
+      portal-publisher.aws.rolesAnywhere.roleArn: arn:aws:iam::000000000000:role/jammy-portal-publisher-a
+    asserts:
+      - failedTemplate:
+          errorMessage: portal-publisher.aws.rolesAnywhere requires portal-publisher.awsPortal.enabled

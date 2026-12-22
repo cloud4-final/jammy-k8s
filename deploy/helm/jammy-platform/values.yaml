@@ -217,6 +217,25 @@ portal-publisher:
   env:
     # One connection per replica: 2 x 1 keeps the site-A app budget at 46.
     DB_POOL_MAX: "1"
+  awsPortal:
+    enabled: false
+    bucket: ""
+    region: ""
+    leaseTable: ""
+    leaseHolder: ""
+  aws:
+    rolesAnywhere:
+      enabled: false
+      image: ""
+      region: ""
+      profile: jammy-portal-publisher
+      trustAnchorArn: ""
+      profileArn: ""
+      roleArn: ""
+      certSecretName: jammy-portal-publisher-a-cert
+      helperPath: /usr/local/bin/aws_signing_helper
+      configMountPath: /etc/jammy/aws
+      certMountPath: /etc/jammy/aws-cert
 
 evt-relay:
   enabled: false

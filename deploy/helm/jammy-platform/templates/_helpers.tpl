@@ -157,9 +157,11 @@ credential_process = {{ if .useSystemTrust }}AWS_CA_BUNDLE= {{ end }}{{ .helperP
 {{- $dispatcherHA := and (eq $svc "dispatcher") (gt (int $app.replicas) 1) -}}
 {{- /* dispatcher and archiver opt in to IAM Roles Anywhere with their own <service>.aws.rolesAnywhere. */ -}}
 {{- $roles := dict -}}
-{{- if has $svc (list "dispatcher" "archiver") }}
+{{- if has $svc (list "dispatcher" "archiver" "portal-publisher") }}
   {{- $roles = default dict (get (default dict (index $root.Values $svc).aws) "rolesAnywhere") -}}
 {{- end }}
+{{- $awsPortal := and (eq $svc "portal-publisher") (default false (get (default dict $app.awsPortal) "enabled")) -}}
+{{- $useSystemTrust := or $dualWrite (eq $svc "portal-publisher") -}}
 {{- $awsRolesAnywhere := default false $roles.enabled -}}
 {{- $imageOverride := "" -}}
 {{- $ingestReplayKeysSecret := "" -}}
@@ -306,7 +308,15 @@ credential_process = {{ if .useSystemTrust }}AWS_CA_BUNDLE= {{ end }}{{ .helperP
   {{- $_ := set $env "NATS_CREDS_FILE" "/var/run/jammy/nats/credentials" }}
 {{- end }}
 {{- if $s3 }}
-  {{- $_ := set $env "S3_BUCKET" (required "global.s3.bucket is required for S3 services" $global.s3.bucket) }}
+  {{- if and (eq $svc "portal-publisher") $awsPortal }}
+    {{- with $global.s3.bucket }}
+      {{- $_ := set $env "S3_BUCKET" . }}
+    {{- else }}
+      {{- $_ := unset $env "S3_BUCKET" }}
+    {{- end }}
+  {{- else }}
+    {{- $_ := set $env "S3_BUCKET" (required "global.s3.bucket is required for S3 services" $global.s3.bucket) }}
+  {{- end }}
   {{- with $global.s3.prefix }}
     {{- $_ := set $env "S3_PREFIX" . }}
   {{- else }}
@@ -379,6 +389,15 @@ credential_process = {{ if .useSystemTrust }}AWS_CA_BUNDLE= {{ end }}{{ .helperP
     {{- $_ := set $env "ARCHIVE_SECONDARY_STREAM" . }}
   {{- end }}
 {{- end }}
+{{- if $awsPortal }}
+  {{- $_ := set $env "PORTAL_AWS_BUCKET" (required "portal-publisher.awsPortal.bucket is required" $app.awsPortal.bucket) }}
+  {{- $_ := set $env "PORTAL_AWS_REGION" (required "portal-publisher.awsPortal.region is required" $app.awsPortal.region) }}
+  {{- $_ := set $env "PORTAL_AWS_LEASE_TABLE" (required "portal-publisher.awsPortal.leaseTable is required" $app.awsPortal.leaseTable) }}
+  {{- $_ := set $env "PORTAL_AWS_LEASE_HOLDER" (required "portal-publisher.awsPortal.leaseHolder is required" $app.awsPortal.leaseHolder) }}
+  {{- if $awsRolesAnywhere }}
+    {{- $_ := set $env "PORTAL_AWS_PROFILE" $roles.profile }}
+  {{- end }}
+{{- end }}
 {{- $lease := and (eq $svc "dispatcher") (eq (toString $app.env.LEASE_MODE) "dynamodb") -}}
 {{- if $awsRolesAnywhere }}
   {{- if and (eq $svc "dispatcher") (not (or $lease $app.env.SQS_QUEUE_URL)) }}
@@ -386,6 +405,9 @@ credential_process = {{ if .useSystemTrust }}AWS_CA_BUNDLE= {{ end }}{{ .helperP
   {{- end }}
   {{- if and (eq $svc "archiver") (not (or $archiveAws $dualWrite)) }}
     {{- fail "archiver.aws.rolesAnywhere requires global.archive.store aws or archiver.secondary.enabled" }}
+  {{- end }}
+  {{- if and (eq $svc "portal-publisher") (not $awsPortal) }}
+    {{- fail "portal-publisher.aws.rolesAnywhere requires portal-publisher.awsPortal.enabled" }}
   {{- end }}
   {{- if $dualWrite }}
     {{- if $archiveAws }}
@@ -485,7 +507,7 @@ spec:
         jammy.io/port: {{ $adminPort | quote }}
         checksum/config: {{ include "jammy.configData" $root | sha256sum }}
         {{- if $awsRolesAnywhere }}
-        checksum/{{ $svc }}-aws-config: {{ include "jammy.dispatcherAwsConfig" (merge (dict "useSystemTrust" $dualWrite) $roles) | sha256sum }}
+        checksum/{{ $svc }}-aws-config: {{ include "jammy.dispatcherAwsConfig" (merge (dict "useSystemTrust" $useSystemTrust) $roles) | sha256sum }}
         {{- end }}
     spec:
       {{- include "jammy.podSettings" (merge (dict "stageDir" $stageDir "tolerations" $tolerations "serviceAccount" $serviceAccount "awsRolesAnywhere" $awsRolesAnywhere) .) | nindent 6 }}
@@ -622,7 +644,7 @@ spec:
             {{- include "jammy.secretEnv" (dict "key" . "global" $global "secretName" $secondary.existingSecret "optional" (eq . "AWS_SESSION_TOKEN")) | nindent 12 }}
             {{- end }}
             {{- end }}
-            {{- else if and $s3 (not $awsRolesAnywhere) }}
+            {{- else if and $s3 (or (not $awsRolesAnywhere) (and (eq $svc "portal-publisher") $s3Secret)) }}
             {{- range list "AWS_ACCESS_KEY_ID" "AWS_SECRET_ACCESS_KEY" }}
             {{- include "jammy.secretEnv" (dict "key" . "global" $global "secretName" $s3Secret "optional" (not $s3Secret)) | nindent 12 }}
             {{- end }}

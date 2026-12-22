@@ -1,0 +1,16 @@
+archiver:
+  secondary:
+    enabled: true
+    region: ap-northeast-2
+    bucket: jammy-hybrid-files-2026
+    prefix: jammy-meter/jammy-a/
+    maxBytes: 256MiB
+  aws:
+    rolesAnywhere:
+      enabled: true
+      region: ap-northeast-2
+      image: ""
+      certSecretName: jammy-archiver-a-cert
+      trustAnchorArn: ""
+      profileArn: ""
+      roleArn: ""

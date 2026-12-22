@@ -167,7 +167,41 @@
         }
       ]
     },
-    "portal-publisher": {"$ref": "#/definitions/app"},
+    "portal-publisher": {
+      "allOf": [
+        {"$ref": "#/definitions/app"},
+        {
+          "properties": {
+            "awsPortal": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "enabled": {"type": "boolean"},
+                "bucket": {"type": "string"},
+                "region": {"type": "string", "pattern": "^$|^[a-z0-9-]+$"},
+                "leaseTable": {"type": "string"},
+                "leaseHolder": {"type": "string", "enum": ["", "A", "B"]}
+              },
+              "if": {"required": ["enabled"], "properties": {"enabled": {"const": true}}},
+              "then": {
+                "required": ["bucket", "region", "leaseTable", "leaseHolder"],
+                "properties": {
+                  "bucket": {"minLength": 1},
+                  "region": {"minLength": 1},
+                  "leaseTable": {"minLength": 1},
+                  "leaseHolder": {"enum": ["A", "B"]}
+                }
+              }
+            },
+            "aws": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {"rolesAnywhere": {"$ref": "#/definitions/rolesAnywhereWithPinnedImage"}}
+            }
+          }
+        }
+      ]
+    },
     "evt-relay": {"$ref": "#/definitions/app"},
     "migrate": {
       "allOf": [
