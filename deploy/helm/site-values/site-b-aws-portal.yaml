@@ -1,9 +1,6 @@
-operator-dashboard:
-  service:
-    type: NodePort
-    nodePort: 30081
-
 portal-publisher:
+  env:
+    PORTAL_LIVE_INTERVAL_SECONDS: "5"
   enabled: true
   replicas: 0
   awsPortal:

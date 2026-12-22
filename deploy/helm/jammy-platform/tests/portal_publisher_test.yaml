@@ -135,6 +135,9 @@ tests:
       - contains:
           path: spec.template.spec.containers[0].env
           content: {name: PORTAL_AWS_LEASE_HOLDER, value: B}
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: PORTAL_LIVE_INTERVAL_SECONDS, value: "5"}
   - it: site_b_aws_portal_strips_merged_s3_bucket_env
     values:
       - ../../site-values/site-b.yaml
