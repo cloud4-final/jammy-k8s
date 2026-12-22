@@ -177,6 +177,7 @@
               "additionalProperties": false,
               "properties": {
                 "enabled": {"type": "boolean"},
+                "awsOnly": {"type": "boolean"},
                 "bucket": {"type": "string"},
                 "region": {"type": "string", "pattern": "^$|^[a-z0-9-]+$"},
                 "leaseTable": {"type": "string"},

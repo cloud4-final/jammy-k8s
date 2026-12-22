@@ -8,6 +8,7 @@ portal-publisher:
   replicas: 0
   awsPortal:
     enabled: true
+    awsOnly: true
     bucket: jammy-hybrid-portal-2026
     region: ap-northeast-2
     leaseTable: jammy-lease

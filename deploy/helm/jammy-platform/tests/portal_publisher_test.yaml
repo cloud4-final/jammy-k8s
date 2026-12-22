@@ -88,3 +88,50 @@ tests:
     asserts:
       - failedTemplate:
           errorMessage: portal-publisher.aws.rolesAnywhere requires portal-publisher.awsPortal.enabled
+  - it: aws_portal_requires_roles_anywhere_enabled
+    values:
+      - ../values-split.yaml
+      - site-values.yaml
+    set:
+      portal-publisher.awsPortal.enabled: true
+      portal-publisher.awsPortal.bucket: jammy-hybrid-portal-2026
+      portal-publisher.awsPortal.region: ap-northeast-2
+      portal-publisher.awsPortal.leaseTable: jammy-lease
+      portal-publisher.awsPortal.leaseHolder: A
+    asserts:
+      - failedTemplate:
+          errorMessage: portal-publisher.awsPortal requires portal-publisher.aws.rolesAnywhere.enabled
+  - it: site_b_aws_portal_omits_primary_s3_bucket_and_sets_aws_env
+    values:
+      - ../../site-values/site-b.yaml
+      - ../../site-values/site-b-aws-portal.yaml
+    set:
+      global.image.tag: 0.1.0-0000000
+      dispatcher.env.PLANT_GATEWAY_URL: http://127.0.0.1:8080
+      portal-publisher.aws.rolesAnywhere.image: ghcr.io/example/portal-publisher@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+      portal-publisher.aws.rolesAnywhere.trustAnchorArn: arn:aws:rolesanywhere:ap-northeast-2:000000000000:trust-anchor/example-anchor
+      portal-publisher.aws.rolesAnywhere.profileArn: arn:aws:rolesanywhere:ap-northeast-2:000000000000:profile/example-profile
+      portal-publisher.aws.rolesAnywhere.roleArn: arn:aws:iam::000000000000:role/jammy-portal-publisher-b
+    documentSelector:
+      path: metadata.labels["app.kubernetes.io/component"]
+      value: portal-publisher
+    asserts:
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          content: {name: S3_BUCKET}
+          any: true
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: PORTAL_AWS_BUCKET, value: jammy-hybrid-portal-2026}
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: PORTAL_AWS_REGION, value: ap-northeast-2}
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: PORTAL_AWS_PROFILE, value: jammy-portal-publisher}
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: PORTAL_AWS_LEASE_TABLE, value: jammy-lease}
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: PORTAL_AWS_LEASE_HOLDER, value: B}

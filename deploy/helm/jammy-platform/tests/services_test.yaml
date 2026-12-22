@@ -67,3 +67,25 @@ tests:
         documentSelector:
           path: metadata.labels["app.kubernetes.io/component"]
           value: processor
+  - it: site_b_aws_portal_sets_operator_dashboard_nodeport_30081
+    template: service.yaml
+    values:
+      - ../../site-values/site-b.yaml
+      - ../../site-values/site-b-aws-portal.yaml
+    set:
+      global.image.tag: 0.1.0-0000000
+      dispatcher.env.PLANT_GATEWAY_URL: http://127.0.0.1:8080
+      portal-publisher.aws.rolesAnywhere.image: ghcr.io/example/portal-publisher@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+      portal-publisher.aws.rolesAnywhere.trustAnchorArn: arn:aws:rolesanywhere:ap-northeast-2:000000000000:trust-anchor/example-anchor
+      portal-publisher.aws.rolesAnywhere.profileArn: arn:aws:rolesanywhere:ap-northeast-2:000000000000:profile/example-profile
+      portal-publisher.aws.rolesAnywhere.roleArn: arn:aws:iam::000000000000:role/jammy-portal-publisher-b
+    documentSelector:
+      path: metadata.labels["app.kubernetes.io/component"]
+      value: operator-dashboard
+    asserts:
+      - equal:
+          path: spec.type
+          value: NodePort
+      - equal:
+          path: spec.ports[0].nodePort
+          value: 30081

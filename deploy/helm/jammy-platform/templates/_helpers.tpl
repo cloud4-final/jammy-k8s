@@ -140,7 +140,9 @@ credential_process = {{ if .useSystemTrust }}AWS_CA_BUNDLE= {{ end }}{{ .helperP
 {{- $mergedEnv := mergeOverwrite (deepCopy $app.env) (default dict .instanceEnv) -}}
 {{- $leaseGate := and (eq $svc "ingest") (eq (toString $mergedEnv.INGEST_LEASE_GATE) "true") -}}
 {{- $database := or $capabilities.database (and $pipeline (not $jetstream)) $leaseGate -}}
-{{- $s3 := $capabilities.s3 -}}
+{{- $awsPortal := and (eq $svc "portal-publisher") (default false (get (default dict $app.awsPortal) "enabled")) -}}
+{{- $awsPortalOnly := and $awsPortal (default false (get (default dict $app.awsPortal) "awsOnly")) -}}
+{{- $s3 := and $capabilities.s3 (not $awsPortalOnly) -}}
 {{- $archiveAws := and (eq $svc "archiver") (eq (toString $global.archive.store) "aws") -}}
 {{- $secondary := $root.Values.archiver.secondary -}}
 {{- $dualWrite := and (eq $svc "archiver") $secondary.enabled -}}
@@ -160,7 +162,6 @@ credential_process = {{ if .useSystemTrust }}AWS_CA_BUNDLE= {{ end }}{{ .helperP
 {{- if has $svc (list "dispatcher" "archiver" "portal-publisher") }}
   {{- $roles = default dict (get (default dict (index $root.Values $svc).aws) "rolesAnywhere") -}}
 {{- end }}
-{{- $awsPortal := and (eq $svc "portal-publisher") (default false (get (default dict $app.awsPortal) "enabled")) -}}
 {{- $useSystemTrust := or $dualWrite (eq $svc "portal-publisher") -}}
 {{- $awsRolesAnywhere := default false $roles.enabled -}}
 {{- $imageOverride := "" -}}
@@ -390,13 +391,14 @@ credential_process = {{ if .useSystemTrust }}AWS_CA_BUNDLE= {{ end }}{{ .helperP
   {{- end }}
 {{- end }}
 {{- if $awsPortal }}
+  {{- if not $awsRolesAnywhere }}
+    {{- fail "portal-publisher.awsPortal requires portal-publisher.aws.rolesAnywhere.enabled" }}
+  {{- end }}
   {{- $_ := set $env "PORTAL_AWS_BUCKET" (required "portal-publisher.awsPortal.bucket is required" $app.awsPortal.bucket) }}
   {{- $_ := set $env "PORTAL_AWS_REGION" (required "portal-publisher.awsPortal.region is required" $app.awsPortal.region) }}
   {{- $_ := set $env "PORTAL_AWS_LEASE_TABLE" (required "portal-publisher.awsPortal.leaseTable is required" $app.awsPortal.leaseTable) }}
   {{- $_ := set $env "PORTAL_AWS_LEASE_HOLDER" (required "portal-publisher.awsPortal.leaseHolder is required" $app.awsPortal.leaseHolder) }}
-  {{- if $awsRolesAnywhere }}
-    {{- $_ := set $env "PORTAL_AWS_PROFILE" $roles.profile }}
-  {{- end }}
+  {{- $_ := set $env "PORTAL_AWS_PROFILE" $roles.profile }}
 {{- end }}
 {{- $lease := and (eq $svc "dispatcher") (eq (toString $app.env.LEASE_MODE) "dynamodb") -}}
 {{- if $awsRolesAnywhere }}

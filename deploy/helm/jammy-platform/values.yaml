@@ -219,6 +219,7 @@ portal-publisher:
     DB_POOL_MAX: "1"
   awsPortal:
     enabled: false
+    awsOnly: false
     bucket: ""
     region: ""
     leaseTable: ""
