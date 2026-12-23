@@ -1,7 +1,7 @@
-{{- range $svc := list "dispatcher" "archiver" "replayer" }}
+{{- range $svc := list "dispatcher" "archiver" "replayer" "portal-publisher" }}
 {{- $app := index $.Values $svc }}
 {{- $roles := default dict (get (default dict $app.aws) "rolesAnywhere") }}
-{{- $dualWrite := and (eq $svc "archiver") (get (default dict $app.secondary) "enabled") }}
+{{- $useSystemTrust := or (and (eq $svc "archiver") (get (default dict $app.secondary) "enabled")) (eq $svc "portal-publisher") }}
 {{- if and $app.enabled $roles.enabled }}
 ---
 apiVersion: v1
@@ -11,6 +11,6 @@ metadata:
   namespace: {{ include "jammy.namespace" $ }}
 data:
   config: |
-    {{- include "jammy.dispatcherAwsConfig" (merge (dict "useSystemTrust" $dualWrite) $roles) | nindent 4 }}
+    {{- include "jammy.dispatcherAwsConfig" (merge (dict "useSystemTrust" $useSystemTrust) $roles) | nindent 4 }}
 {{- end }}
 {{- end }}
