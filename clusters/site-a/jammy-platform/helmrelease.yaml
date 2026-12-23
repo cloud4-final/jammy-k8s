@@ -29,6 +29,8 @@ spec:
     name: jammy-platform-private-values
     valuesKey: values.yaml
   values:
+    operator-dashboard:
+      image: ghcr.io/cloud4-final/jammy-application/operator-dashboard:0.1.0-9b472d4
     portalWeb:
       image: ghcr.io/cloud4-final/jammy-application/portal-web:0.1.0-c98c99a
   install:
