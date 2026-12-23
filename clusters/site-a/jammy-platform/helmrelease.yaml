@@ -29,6 +29,8 @@ spec:
     name: jammy-platform-private-values
     valuesKey: values.yaml
   values:
+    archiver:
+      image: ghcr.io/cloud4-final/jammy-application/archiver-go:0.1.0-744e450
     processor:
       image: ghcr.io/cloud4-final/jammy-application/processor-go:0.1.0-744e450
     instruction-api:
