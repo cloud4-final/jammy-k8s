@@ -63,6 +63,7 @@ siteAResources:
 
 instruction-api:
   enabled: true
+  image: "" # Optional version or digest override for this service.
   replicas: 1
   spread: false
   service:
@@ -76,6 +77,7 @@ instruction-api:
 
 operator-dashboard:
   enabled: false
+  image: "" # Optional version or digest override for this service.
   replicas: 1
   spread: false
   spreadWhenUnsatisfiable: ScheduleAnyway
@@ -90,6 +92,7 @@ operator-dashboard:
 
 dispatcher:
   enabled: true
+  image: "" # Optional version or digest override for this service.
   replicas: 1
   spread: false
   resources:
@@ -118,7 +121,7 @@ dispatcher:
 ingest:
   enabled: true
   impl: go
-  image: "" # Optional ingest-only version or digest override.
+  image: "" # Optional version or digest override for this service.
   replayKeysSecret: "" # Optional Secret with REPLAY_HMAC_KEYS for replay verification.
   replicas: 1
   spread: false
@@ -150,6 +153,7 @@ ingest:
 processor:
   enabled: true
   impl: go
+  image: "" # Optional version or digest override for this service.
   replicas: 1
   spread: false
   goMemLimit: 900MiB
@@ -163,6 +167,7 @@ processor:
 archiver:
   enabled: true
   impl: go
+  image: "" # Optional version or digest override for this service.
   replicas: 1
   spread: false
   instanceSpread: false
@@ -206,6 +211,7 @@ archiver:
 
 portal-publisher:
   enabled: true
+  image: "" # Optional version or digest override for this service.
   # Two replicas share a Kubernetes Lease; only the holder publishes.
   replicas: 2
   spread: false
