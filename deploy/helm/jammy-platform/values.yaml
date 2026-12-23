@@ -316,6 +316,7 @@ portalWeb:
   secretName: jammy-platform-portal-web
   # Optional public incident status receiver and map data ConfigMap.
   publicStatusURL: ""
+  operatorConsoleURL: ""
   assetSitesConfigMapName: ""
   reports:
     bucket: jammy-reports

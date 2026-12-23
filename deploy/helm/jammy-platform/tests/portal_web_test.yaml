@@ -80,3 +80,24 @@ tests:
               name: portal-asset-locations
               optional: true
               items: [{key: plants.json, path: plants.json}]
+  - it: passes the operator console URL when configured
+    documentIndex: 0
+    set:
+      portalWeb.operatorConsoleURL: http://127.0.0.1:18081
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: OPERATOR_CONSOLE_URL, value: "http://127.0.0.1:18081"}
+  - it: omits the operator console URL by default
+    documentIndex: 0
+    asserts:
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          content: {name: OPERATOR_CONSOLE_URL}
+          any: true
+  - it: rejects a relative operator console URL
+    set:
+      portalWeb.operatorConsoleURL: operator-console
+    asserts:
+      - failedTemplate:
+          errorMessage: portalWeb.operatorConsoleURL must be an absolute HTTP(S) URL
