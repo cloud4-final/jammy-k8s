@@ -164,10 +164,9 @@ credential_process = {{ if .useSystemTrust }}AWS_CA_BUNDLE= {{ end }}{{ .helperP
 {{- end }}
 {{- $useSystemTrust := or $dualWrite (eq $svc "portal-publisher") -}}
 {{- $awsRolesAnywhere := default false $roles.enabled -}}
-{{- $imageOverride := "" -}}
+{{- $imageOverride := default "" $app.image -}}
 {{- $ingestReplayKeysSecret := "" -}}
 {{- if eq $svc "ingest" -}}
-  {{- $imageOverride = default "" $app.image -}}
   {{- $ingestReplayKeysSecret = default "" (default $app.replayKeysSecret .replayKeysSecret) -}}
 {{- end -}}
 {{- $apiHA := and (eq $svc "instruction-api") (gt (int $app.replicas) 1) -}}

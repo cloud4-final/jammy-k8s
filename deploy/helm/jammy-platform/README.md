@@ -16,6 +16,7 @@ Provide an overlay outside version control, for example `/path/to/site-values.ya
 | Value | Input |
 | --- | --- |
 | `global.image.tag` | Published release tag or `<version>-<sha7>`. |
+| `<service>.image` | Optional image reference for one service, with a version tag or a digest. It replaces the global tag for `instruction-api`, `operator-dashboard`, `dispatcher`, `ingest`, `processor`, `archiver`, and `portal-publisher`, so that one service can move or roll back alone. An enabled `aws.rolesAnywhere` uses its own `image`. |
 | `global.existingSecret` | Name of the platform Secret in `jammy`. |
 | `global.s3.bucket`, `global.s3.prefix`, `global.s3.endpoint` | Bucket, optional key prefix (`S3_PREFIX`), and optional endpoint for archiver and portal-publisher. Leave the endpoint empty to use the AWS default endpoint for the configured region. Set `region` and `forcePathStyle` as needed. Set `global.s3.existingSecret` to read S3 AWS keys from a dedicated Secret (separate from `global.existingSecret`), and `global.s3.caConfigMap` (key `caConfigMapKey`, default `ca.crt`) to mount a custom CA bundle (`AWS_CA_BUNDLE`) on S3 clients only. |
 | `global.archive.store` | `garage` (default) or `aws`, archiver only. `garage` uses `global.s3.endpoint`, `region`, `forcePathStyle` and `caConfigMap`. `aws` drops `S3_ENDPOINT` and the CA bundle and sets `S3_REGION=ap-northeast-2`, `S3_FORCE_PATH_STYLE=false`. Bucket, prefix and credentials stay in `global.s3`. portal-publisher always uses `global.s3`. |
