@@ -30,7 +30,7 @@ spec:
     valuesKey: values.yaml
   values:
     migrate:
-      image: ghcr.io/cloud4-final/jammy-application/migrate@sha256:69e9b0df778c9b7e2ec0118d55f02a7a2dac5800b4fc33add9250d0624217e1d
+      image: ghcr.io/cloud4-final/jammy-application/migrate@sha256:f30f057380797bfe6cd1ea3243334cc64d81c59e346f308fa34e3b90245734a7
     dispatcher:
       env:
         OTEL_EXPORTER_OTLP_ENDPOINT: http://alloy-otlp.monitoring.svc.cluster.local:4317
@@ -41,11 +41,11 @@ spec:
         rolesAnywhere:
           image: ghcr.io/cloud4-final/jammy-application/dispatcher@sha256:80cc99575eafbeb13e391835a709c8779a8af45766bf90c249ef8bd26a176e2f
     ingest:
-      image: ghcr.io/cloud4-final/jammy-application/ingest-go:0.1.0-744e450
+      image: ghcr.io/cloud4-final/jammy-application/ingest-go@sha256:86681ee62593bb238b5f733c92042df3a72759903eec2da8e3c5721e98cb7983
     archiver:
-      image: ghcr.io/cloud4-final/jammy-application/archiver-go:0.1.0-744e450
+      image: ghcr.io/cloud4-final/jammy-application/archiver-go@sha256:db61683b0e7041f78d1ab716e09dfd19236f2f9afff70df659ce21b7b0312acb
     processor:
-      image: ghcr.io/cloud4-final/jammy-application/processor-go:0.1.0-744e450
+      image: ghcr.io/cloud4-final/jammy-application/processor-go@sha256:28a2917d8e873af6cb334cd5b262eda7e41d2d66f0c335eeac1b67ebe8e24d7b
     instruction-api:
       image: ghcr.io/cloud4-final/jammy-application/instruction-api:0.1.0-9b472d4
       env:
@@ -60,7 +60,7 @@ spec:
       env:
         BUSINESS_PORTAL_URL: http://127.0.0.1:18082
     portalWeb:
-      image: ghcr.io/cloud4-final/jammy-application/portal-web@sha256:b8c45c208d8e78bc99609f2f08be5cdcfecdceebb59c52a6c055fbefa71026c1
+      image: ghcr.io/cloud4-final/jammy-application/portal-web@sha256:a6f8cae84c7f8496d666ab088c785c3625aa8f51e07f89851563748c5934fd4a
       operatorConsoleURL: http://127.0.0.1:18081
       assetSitesConfigMapName: portal-asset-locations
       sessionSecretName: jammy-portal-sessions
@@ -78,7 +78,7 @@ spec:
           enabled: true
           region: ap-northeast-2
           profile: jammy-portal-publisher
-          image: ghcr.io/cloud4-final/jammy-application/portal-publisher@sha256:7840d48c45d2bbf4d149f89f2279815588c3b6d809c64f106373cb37bc4ed203
+          image: ghcr.io/cloud4-final/jammy-application/portal-publisher@sha256:a759bd602f6e92f5a5648d4b2cdda1c507ed4f732d484049150d8d2111258d67
           certSecretName: jammy-portal-publisher-a-cert
           trustAnchorArn: arn:aws:rolesanywhere:ap-northeast-2:283609055220:trust-anchor/dcadab11-6db7-4411-8c31-67a02ed7ca5f
           profileArn: arn:aws:rolesanywhere:ap-northeast-2:283609055220:profile/4ff0f019-0874-4e9e-876c-532e66ac9a72
