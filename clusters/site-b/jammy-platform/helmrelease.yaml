@@ -43,7 +43,26 @@ spec:
         rolesAnywhere:
           image: ghcr.io/cloud4-final/jammy-application/archiver-go@sha256:c070f0391f103922cba58e6a44d3a8683964c8ad1fc7c33ac7af58b0f58615c4
     portal-publisher:
-      image: ghcr.io/cloud4-final/jammy-application/portal-publisher:0.1.0-744e450
+      replicas: 0
+      env:
+        PORTAL_LIVE_INTERVAL_SECONDS: "5"
+      awsPortal:
+        enabled: true
+        awsOnly: true
+        bucket: jammy-hybrid-portal-2026
+        region: ap-northeast-2
+        leaseTable: jammy-lease
+        leaseHolder: B
+      aws:
+        rolesAnywhere:
+          enabled: true
+          region: ap-northeast-2
+          profile: jammy-portal-publisher
+          image: ghcr.io/cloud4-final/jammy-application/portal-publisher@sha256:7840d48c45d2bbf4d149f89f2279815588c3b6d809c64f106373cb37bc4ed203
+          certSecretName: jammy-portal-publisher-b-cert
+          trustAnchorArn: arn:aws:rolesanywhere:ap-northeast-2:283609055220:trust-anchor/dcadab11-6db7-4411-8c31-67a02ed7ca5f
+          profileArn: arn:aws:rolesanywhere:ap-northeast-2:283609055220:profile/4ff0f019-0874-4e9e-876c-532e66ac9a72
+          roleArn: arn:aws:iam::283609055220:role/jammy-portal-publisher-b
     dispatcher:
       aws:
         rolesAnywhere:
