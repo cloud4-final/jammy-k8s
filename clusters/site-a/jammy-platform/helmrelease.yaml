@@ -54,13 +54,16 @@ spec:
         OTEL_TRACES_SAMPLER: parentbased_traceidratio
         OTEL_TRACES_SAMPLER_ARG: "0.1"
     operator-dashboard:
-      image: ghcr.io/cloud4-final/jammy-application/operator-dashboard:0.1.0-d5b32c9
+      image: ghcr.io/cloud4-final/jammy-application/operator-dashboard:0.1.0-13c53d8
+      sessionSecretName: jammy-portal-sessions
+      assetSitesConfigMapName: portal-asset-locations
       env:
         BUSINESS_PORTAL_URL: http://127.0.0.1:18082
     portalWeb:
-      image: ghcr.io/cloud4-final/jammy-application/portal-web:0.1.0-d5b32c9
+      image: ghcr.io/cloud4-final/jammy-application/portal-web:0.1.0-13c53d8
       operatorConsoleURL: http://127.0.0.1:18081
       assetSitesConfigMapName: portal-asset-locations
+      sessionSecretName: jammy-portal-sessions
     portal-publisher:
       env:
         PORTAL_LIVE_INTERVAL_SECONDS: "5"

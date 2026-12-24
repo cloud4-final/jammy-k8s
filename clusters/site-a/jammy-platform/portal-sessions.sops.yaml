@@ -1,0 +1,32 @@
+apiVersion: v1
+kind: Secret
+metadata:
+    name: jammy-portal-sessions
+    namespace: jammy
+stringData:
+    PORTAL_SESSION_KEY: ENC[AES256_GCM,data:O/YbBc3FrIrJ/6p7StpFdYIjbUSqPT8mmO/2vdamjH8dQ6Er20EdKvJOuRU=,iv:3ukmfPOWk3NNG5AJQoTwrIFM7lXOdUSP0szJRL0t8E0=,tag:p5x1ByiFxgW7fkX/3AUbWQ==,type:str]
+    DASHBOARD_SESSION_KEY: ENC[AES256_GCM,data:Qo3QUlDOzXiv/WJNchkhI4mulH79Wwnv7L2DO4EZDZMdedZ2w1MYukZb8NA=,iv:qdOCxlTyrLrcBaVPHuwvrDJwWr8TNupNXqQQvNrxIZo=,tag:bxqhdL58M/nni3EfgG2mWg==,type:str]
+sops:
+    age:
+        - enc: |
+            -----BEGIN AGE ENCRYPTED FILE-----
+            YWdlLWVuY3J5cHRpb24ub3JnL3YxCi0+IFgyNTUxOSBIb2QxYVhlOVVKVkJVNWM3
+            UHFvdFcwai9pMlR1K3Z4aWJaVDBsQkxveDNNCkVjTGhtWXloYm13WXk5SkNGZEdr
+            SXpHZzlLTk5ReXhxbmRzenA2cDdkSTgKLS0tIDhibllodmN0RjlQeStWSEl5Y0NE
+            UVpqZXdzb3NqT2E1SDlUeHhEemRPUnMK3cGZ1XI0Yki3tvgaFe2k3zOplfaPyjK/
+            Kp/01p3Cwi/+5Ymz189D9/beAUEg2hqu64gZl6Dscq8/ipLApTmVkg==
+            -----END AGE ENCRYPTED FILE-----
+          recipient: age1q9u5hkfs7gcn86xq3zsh4aa9elqlasw7esacqdx655galg6r0quqlw387f
+        - enc: |
+            -----BEGIN AGE ENCRYPTED FILE-----
+            YWdlLWVuY3J5cHRpb24ub3JnL3YxCi0+IFgyNTUxOSBSaVhScmtyQXIvRlpUOEQ1
+            ZkxmeU9NRis3dUtiSHpVR2t2MFVwV1Q4ODN3CkM0MVFJTTNub1pMTUVnaVRCV3Np
+            QlVCNzQ3UkpZc3d5MFQ4bHl5MjdhbUUKLS0tIHBjUHJadGNyMnNydUpoUm41djlk
+            QmNVaHFQQTVncEpaT3pVNXllTktlSmsKYxpCRZ1d685sBeoa3bAMIlXiADJXzzre
+            AX3AQZZJFBmJFrqtSaUSgfiWISfS6U7EVId/mm9VJALHc1kk2paIzA==
+            -----END AGE ENCRYPTED FILE-----
+          recipient: age1ekf2jukawlw4ax44qz9hz6c7ph2x27m3hyvw3r2tu9f9m8gltfhsx26kne
+    encrypted_regex: ^(data|stringData)$
+    lastmodified: "2026-12-24T03:04:58Z"
+    mac: ENC[AES256_GCM,data:ONXrwuddHhalgDUJPuTY5X1Tt8vy/mV/9rBF964dpx5EeOR0NQThamr90B12EieRf/bMP1luhg63GmEueTzbPyZ8uf2dAtyaraKwHfliHkjOBeYhM325csGGjr64EJb0vFmLquduHsEgu4TljZOULInHwLRTtdQI0vQ6X+CUTkI=,iv:aAeIopD4fdiCqGkDLmosasWDQdpotNTsKdjCaAP7hgs=,tag:ibg+lvJ42AiWFYGsHLA62g==,type:str]
+    version: 3.13.3
