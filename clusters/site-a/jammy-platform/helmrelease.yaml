@@ -63,7 +63,7 @@ spec:
           enabled: true
           region: ap-northeast-2
           profile: jammy-portal-publisher
-          image: ghcr.io/cloud4-final/jammy-application/portal-publisher@sha256:c529244f705a3ddbd1c2e0c641d585d7d22c59d57fefdb482da4e154fd909119
+          image: ghcr.io/cloud4-final/jammy-application/portal-publisher@sha256:7840d48c45d2bbf4d149f89f2279815588c3b6d809c64f106373cb37bc4ed203
           certSecretName: jammy-portal-publisher-a-cert
           trustAnchorArn: arn:aws:rolesanywhere:ap-northeast-2:283609055220:trust-anchor/dcadab11-6db7-4411-8c31-67a02ed7ca5f
           profileArn: arn:aws:rolesanywhere:ap-northeast-2:283609055220:profile/4ff0f019-0874-4e9e-876c-532e66ac9a72
