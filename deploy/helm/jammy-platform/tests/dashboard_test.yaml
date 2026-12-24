@@ -50,6 +50,56 @@ tests:
                 items:
                   - {key: DASHBOARD_USERS, path: users.json}
                   - {key: DASHBOARD_HMAC_SECRET, path: hmac-secret}
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          content: {name: DASHBOARD_SESSION_KEY}
+          any: true
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          content: {name: DASHBOARD_ASSET_SITES_FILE}
+          any: true
+  - it: takes its own session key and read-only asset locations when configured
+    set:
+      operator-dashboard.enabled: true
+      operator-dashboard.sessionSecretName: jammy-portal-sessions
+      operator-dashboard.assetSitesConfigMapName: portal-asset-locations
+    template: deployment-app.yaml
+    documentSelector:
+      path: metadata.name
+      value: jammy-platform-operator-dashboard
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: DASHBOARD_SESSION_KEY
+            valueFrom:
+              secretKeyRef: {name: jammy-portal-sessions, key: DASHBOARD_SESSION_KEY}
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          content: {name: PORTAL_SESSION_KEY}
+          any: true
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: DASHBOARD_ASSET_SITES_FILE, value: /var/run/jammy/dashboard-sites/plants.json}
+      - contains:
+          path: spec.template.spec.containers[0].volumeMounts
+          content: {name: dashboard-sites, mountPath: /var/run/jammy/dashboard-sites, readOnly: true}
+      - contains:
+          path: spec.template.spec.volumes
+          content:
+            name: dashboard-sites
+            configMap:
+              name: portal-asset-locations
+              optional: true
+              items: [{key: plants.json, path: plants.json}]
+  - it: refuses a session key given as a plain value
+    set:
+      operator-dashboard.enabled: true
+      operator-dashboard.env.DASHBOARD_SESSION_KEY: plain
+    template: deployment-app.yaml
+    asserts:
+      - failedTemplate:
+          errorMessage: operator-dashboard.env.DASHBOARD_SESSION_KEY must be supplied through a Secret
   - it: exposes a ClusterIP Service on port 8080
     set:
       operator-dashboard.enabled: true

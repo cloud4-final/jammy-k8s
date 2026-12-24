@@ -80,6 +80,28 @@ tests:
               name: portal-asset-locations
               optional: true
               items: [{key: plants.json, path: plants.json}]
+  - it: takes its own session key when configured
+    documentIndex: 0
+    set:
+      portalWeb.sessionSecretName: jammy-portal-sessions
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: PORTAL_SESSION_KEY
+            valueFrom:
+              secretKeyRef: {name: jammy-portal-sessions, key: PORTAL_SESSION_KEY}
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          content: {name: DASHBOARD_SESSION_KEY}
+          any: true
+  - it: omits the session key by default
+    documentIndex: 0
+    asserts:
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          content: {name: PORTAL_SESSION_KEY}
+          any: true
   - it: passes the operator console URL when configured
     documentIndex: 0
     set:
