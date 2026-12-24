@@ -60,7 +60,7 @@ spec:
       env:
         BUSINESS_PORTAL_URL: http://127.0.0.1:18082
     portalWeb:
-      image: ghcr.io/cloud4-final/jammy-application/portal-web:0.1.0-7201942
+      image: ghcr.io/cloud4-final/jammy-application/portal-web@sha256:b8c45c208d8e78bc99609f2f08be5cdcfecdceebb59c52a6c055fbefa71026c1
       operatorConsoleURL: http://127.0.0.1:18081
       assetSitesConfigMapName: portal-asset-locations
       sessionSecretName: jammy-portal-sessions
