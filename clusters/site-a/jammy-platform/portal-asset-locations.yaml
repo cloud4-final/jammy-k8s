@@ -1,0 +1,13 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: portal-asset-locations
+  namespace: jammy
+data:
+  plants.json: |
+    {
+      "plant-test-01": {"name": "시험 위치 (강원)", "lat": 37.75, "lon": 128.2},
+      "plant-test-02": {"name": "시험 위치 (충남)", "lat": 36.55, "lon": 126.9},
+      "plant-test-03": {"name": "시험 위치 (경북)", "lat": 36.2, "lon": 128.8},
+      "pv-smoke-01": {"name": "시험 위치 (전남)", "lat": 34.85, "lon": 126.95}
+    }
