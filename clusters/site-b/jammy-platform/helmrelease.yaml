@@ -35,6 +35,12 @@ spec:
       image: ghcr.io/cloud4-final/jammy-application/operator-dashboard:0.1.0-d5b32c9
     ingest:
       image: ghcr.io/cloud4-final/jammy-application/ingest-go:0.1.0-744e450
+    processor:
+      image: ghcr.io/cloud4-final/jammy-application/processor-go:0.1.0-744e450
+    dispatcher:
+      aws:
+        rolesAnywhere:
+          image: ghcr.io/cloud4-final/jammy-application/dispatcher@sha256:80cc99575eafbeb13e391835a709c8779a8af45766bf90c249ef8bd26a176e2f
   install:
     serverSideApply: false
     disableTakeOwnership: true
