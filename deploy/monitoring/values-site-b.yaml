@@ -13,7 +13,11 @@ vmagent:
   infraNodes:
     a1: infra-b1
 
+ksm:
+  infraNodes: [infra-b1]
+
 natsExporter:
+  infraNodes: [infra-b1, app-b2]
   spreadPerRevision: true
   targets:
     - {name: js-b1, port: 7777, url: http://js-b1:8222}
@@ -31,9 +35,14 @@ vm:
   storageClassName: local-path
   storage: 10Gi
 
+airflowExporter:
+  targets:
+    - {name: airflow-b1, address: airflow-b1-statsd.airflow-test.svc.cluster.local:9102}
+
 postgresExporter:
   dsnSecretName: pg-mon-b
   dsnSecretKey: DATA_SOURCE_NAME
+  infraNodes: [infra-b1, app-b2]
   spreadPerRevision: true
 
 alloyLogs:

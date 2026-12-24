@@ -20,13 +20,16 @@ spec:
   template:
     metadata:
       {{- $postgresTargets := or .Values.postgresExporter.primaryNode .Values.postgresExporter.replicaTargets }}
-      {{- if or $postgresTargets $fluxScrape.enabled $coreDNSScrape }}
+      {{- if or $postgresTargets $fluxScrape.enabled $coreDNSScrape .Values.airflowExporter.targets }}
       annotations:
         {{- if $postgresTargets }}
         checksum/postgres-targets: {{ .Values.postgresExporter | toJson | sha256sum | quote }}
         {{- end }}
         {{- if $fluxScrape.enabled }}
         checksum/flux-scrape: {{ $fluxScrape | toJson | sha256sum | quote }}
+        {{- end }}
+        {{- if .Values.airflowExporter.targets }}
+        checksum/airflow-scrape: {{ .Values.airflowExporter | toJson | sha256sum | quote }}
         {{- end }}
         {{- if $coreDNSScrape }}
         checksum/coredns-scrape: {{ include (print $.Template.BasePath "/configmap-scrape.yaml") . | sha256sum | quote }}

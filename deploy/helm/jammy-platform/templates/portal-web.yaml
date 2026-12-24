@@ -7,6 +7,12 @@
     {{- fail "portalWeb.publicStatusURL must be an absolute HTTP(S) URL" -}}
   {{- end -}}
 {{- end -}}
+{{- with $portal.operatorConsoleURL -}}
+  {{- $url := urlParse . -}}
+  {{- if or (not (has $url.scheme (list "http" "https"))) (not $url.host) -}}
+    {{- fail "portalWeb.operatorConsoleURL must be an absolute HTTP(S) URL" -}}
+  {{- end -}}
+{{- end -}}
 {{- $name := include "jammy.name" (dict "root" . "component" "portal-web") }}
 apiVersion: apps/v1
 kind: Deployment
@@ -97,8 +103,16 @@ spec:
             - {name: PORTAL_REPORTS_BUCKET, value: {{ $portal.reports.bucket | quote }}}
             - {name: PORTAL_REPORTS_PREFIX, value: {{ $portal.reports.prefix | quote }}}
             - {name: PORTAL_USERS_FILE, value: /var/run/jammy/portal/users.json}
+            {{- with $portal.sessionSecretName }}
+            - name: PORTAL_SESSION_KEY
+              valueFrom:
+                secretKeyRef: {name: {{ . | quote }}, key: PORTAL_SESSION_KEY}
+            {{- end }}
             {{- with $portal.publicStatusURL }}
             - {name: PUBLIC_STATUS_URL, value: {{ . | quote }}}
+            {{- end }}
+            {{- with $portal.operatorConsoleURL }}
+            - {name: OPERATOR_CONSOLE_URL, value: {{ . | quote }}}
             {{- end }}
             {{- if $portal.assetSitesConfigMapName }}
             - {name: PORTAL_ASSET_SITES_FILE, value: /var/run/jammy/portal-sites/plants.json}

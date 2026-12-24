@@ -44,10 +44,6 @@ instruction-api:
     nodePort: 30080
   env:
     DB_POOL_MAX: "4"
-    OTEL_EXPORTER_OTLP_ENDPOINT: http://alloy-otlp.monitoring.svc.cluster.local:4317
-    OTEL_LOGS_EXPORTER: none
-    OTEL_TRACES_SAMPLER: parentbased_traceidratio
-    OTEL_TRACES_SAMPLER_ARG: "0.1"
 
 operator-dashboard:
   enabled: true
@@ -72,10 +68,6 @@ dispatcher:
     DB_POOL_MAX: "4"
     LEASE_MODE: disabled
     PLANT_GATEWAY_URL: ""
-    OTEL_EXPORTER_OTLP_ENDPOINT: http://alloy-otlp.monitoring.svc.cluster.local:4317
-    OTEL_LOGS_EXPORTER: none
-    OTEL_TRACES_SAMPLER: parentbased_traceidratio
-    OTEL_TRACES_SAMPLER_ARG: "0.1"
 
 ingest:
   impl: go

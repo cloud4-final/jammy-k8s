@@ -2,11 +2,6 @@ name: monitoring-ci
 
 on:
   pull_request:
-    paths:
-      - 'deploy/monitoring/**'
-      - 'clusters/**'
-      - '.sops.yaml'
-      - '.github/workflows/monitoring-ci.yml'
   workflow_dispatch:
 
 permissions:

@@ -67,3 +67,106 @@ tests:
         documentSelector:
           path: metadata.labels["app.kubernetes.io/component"]
           value: processor
+  - it: instruction_api_image_overrides_only_this_service
+    set:
+      instruction-api.image: ghcr.io/cloud4-final/jammy-application/instruction-api:0.1.0-abcdef0
+    template: deployment-app.yaml
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].image
+          value: ghcr.io/cloud4-final/jammy-application/instruction-api:0.1.0-abcdef0
+        documentSelector:
+          path: metadata.labels["app.kubernetes.io/component"]
+          value: instruction-api
+      - notMatchRegex:
+          path: spec.template.spec.containers[0].image
+          pattern: 0\.1\.0-abcdef0$
+        documentSelector:
+          path: metadata.labels["app.kubernetes.io/component"]
+          value: processor
+  - it: operator_dashboard_image_overrides_only_this_service
+    set:
+      operator-dashboard.enabled: true
+      operator-dashboard.image: ghcr.io/cloud4-final/jammy-application/operator-dashboard:0.1.0-abcdef0
+    template: deployment-app.yaml
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].image
+          value: ghcr.io/cloud4-final/jammy-application/operator-dashboard:0.1.0-abcdef0
+        documentSelector:
+          path: metadata.labels["app.kubernetes.io/component"]
+          value: operator-dashboard
+      - notMatchRegex:
+          path: spec.template.spec.containers[0].image
+          pattern: 0\.1\.0-abcdef0$
+        documentSelector:
+          path: metadata.labels["app.kubernetes.io/component"]
+          value: processor
+  - it: dispatcher_image_overrides_only_this_service
+    set:
+      dispatcher.image: ghcr.io/cloud4-final/jammy-application/dispatcher:0.1.0-abcdef0
+    template: deployment-app.yaml
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].image
+          value: ghcr.io/cloud4-final/jammy-application/dispatcher:0.1.0-abcdef0
+        documentSelector:
+          path: metadata.labels["app.kubernetes.io/component"]
+          value: dispatcher
+      - notMatchRegex:
+          path: spec.template.spec.containers[0].image
+          pattern: 0\.1\.0-abcdef0$
+        documentSelector:
+          path: metadata.labels["app.kubernetes.io/component"]
+          value: processor
+  - it: processor_image_overrides_only_this_service
+    set:
+      processor.image: ghcr.io/cloud4-final/jammy-application/processor-go:0.1.0-abcdef0
+    template: deployment-app.yaml
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].image
+          value: ghcr.io/cloud4-final/jammy-application/processor-go:0.1.0-abcdef0
+        documentSelector:
+          path: metadata.labels["app.kubernetes.io/component"]
+          value: processor
+      - notMatchRegex:
+          path: spec.template.spec.containers[0].image
+          pattern: 0\.1\.0-abcdef0$
+        documentSelector:
+          path: metadata.labels["app.kubernetes.io/component"]
+          value: archiver
+  - it: archiver_image_overrides_only_this_service
+    set:
+      archiver.image: ghcr.io/cloud4-final/jammy-application/archiver-go:0.1.0-abcdef0
+    template: deployment-app.yaml
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].image
+          value: ghcr.io/cloud4-final/jammy-application/archiver-go:0.1.0-abcdef0
+        documentSelector:
+          path: metadata.labels["app.kubernetes.io/component"]
+          value: archiver
+      - notMatchRegex:
+          path: spec.template.spec.containers[0].image
+          pattern: 0\.1\.0-abcdef0$
+        documentSelector:
+          path: metadata.labels["app.kubernetes.io/component"]
+          value: processor
+  - it: portal_publisher_image_overrides_only_this_service
+    set:
+      portal-publisher.image: ghcr.io/cloud4-final/jammy-application/portal-publisher:0.1.0-abcdef0
+    template: deployment-app.yaml
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].image
+          value: ghcr.io/cloud4-final/jammy-application/portal-publisher:0.1.0-abcdef0
+        documentSelector:
+          path: metadata.labels["app.kubernetes.io/component"]
+          value: portal-publisher
+      - notMatchRegex:
+          path: spec.template.spec.containers[0].image
+          pattern: 0\.1\.0-abcdef0$
+        documentSelector:
+          path: metadata.labels["app.kubernetes.io/component"]
+          value: processor

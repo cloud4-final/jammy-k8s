@@ -63,6 +63,7 @@ siteAResources:
 
 instruction-api:
   enabled: true
+  image: "" # Optional version or digest override for this service.
   replicas: 1
   spread: false
   service:
@@ -76,6 +77,9 @@ instruction-api:
 
 operator-dashboard:
   enabled: false
+  sessionSecretName: ""
+  assetSitesConfigMapName: ""
+  image: "" # Optional version or digest override for this service.
   replicas: 1
   spread: false
   spreadWhenUnsatisfiable: ScheduleAnyway
@@ -90,6 +94,7 @@ operator-dashboard:
 
 dispatcher:
   enabled: true
+  image: "" # Optional version or digest override for this service.
   replicas: 1
   spread: false
   resources:
@@ -118,7 +123,7 @@ dispatcher:
 ingest:
   enabled: true
   impl: go
-  image: "" # Optional ingest-only version or digest override.
+  image: "" # Optional version or digest override for this service.
   replayKeysSecret: "" # Optional Secret with REPLAY_HMAC_KEYS for replay verification.
   replicas: 1
   spread: false
@@ -150,6 +155,7 @@ ingest:
 processor:
   enabled: true
   impl: go
+  image: "" # Optional version or digest override for this service.
   replicas: 1
   spread: false
   goMemLimit: 900MiB
@@ -163,6 +169,7 @@ processor:
 archiver:
   enabled: true
   impl: go
+  image: "" # Optional version or digest override for this service.
   replicas: 1
   spread: false
   instanceSpread: false
@@ -206,6 +213,7 @@ archiver:
 
 portal-publisher:
   enabled: true
+  image: "" # Optional version or digest override for this service.
   # Two replicas share a Kubernetes Lease; only the holder publishes.
   replicas: 2
   spread: false
@@ -217,6 +225,26 @@ portal-publisher:
   env:
     # One connection per replica: 2 x 1 keeps the site-A app budget at 46.
     DB_POOL_MAX: "1"
+  awsPortal:
+    enabled: false
+    awsOnly: false
+    bucket: ""
+    region: ""
+    leaseTable: ""
+    leaseHolder: ""
+  aws:
+    rolesAnywhere:
+      enabled: false
+      image: ""
+      region: ""
+      profile: jammy-portal-publisher
+      trustAnchorArn: ""
+      profileArn: ""
+      roleArn: ""
+      certSecretName: jammy-portal-publisher-a-cert
+      helperPath: /usr/local/bin/aws_signing_helper
+      configMountPath: /etc/jammy/aws
+      certMountPath: /etc/jammy/aws-cert
 
 evt-relay:
   enabled: false
@@ -288,8 +316,10 @@ portalWeb:
   imagePullPolicy: IfNotPresent
   nodeSelector: {}
   secretName: jammy-platform-portal-web
+  sessionSecretName: ""
   # Optional public incident status receiver and map data ConfigMap.
   publicStatusURL: ""
+  operatorConsoleURL: ""
   assetSitesConfigMapName: ""
   reports:
     bucket: jammy-reports
