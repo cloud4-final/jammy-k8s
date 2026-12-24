@@ -7,3 +7,4 @@ resources:
 - adopted.sops.yaml
 - portal-asset-locations.yaml
 - portal-publisher-rust-test.yaml
+- portal-sessions.sops.yaml

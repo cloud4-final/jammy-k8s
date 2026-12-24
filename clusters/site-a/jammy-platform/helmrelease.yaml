@@ -46,9 +46,10 @@ spec:
       env:
         BUSINESS_PORTAL_URL: http://127.0.0.1:18082
     portalWeb:
-      image: ghcr.io/cloud4-final/jammy-application/portal-web:0.1.0-d5b32c9
+      image: ghcr.io/cloud4-final/jammy-application/portal-web:0.1.0-13c53d8
       operatorConsoleURL: http://127.0.0.1:18081
       assetSitesConfigMapName: portal-asset-locations
+      sessionSecretName: jammy-portal-sessions
     portal-publisher:
       env:
         PORTAL_LIVE_INTERVAL_SECONDS: "5"
