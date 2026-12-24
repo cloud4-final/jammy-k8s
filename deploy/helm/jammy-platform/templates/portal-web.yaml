@@ -103,6 +103,11 @@ spec:
             - {name: PORTAL_REPORTS_BUCKET, value: {{ $portal.reports.bucket | quote }}}
             - {name: PORTAL_REPORTS_PREFIX, value: {{ $portal.reports.prefix | quote }}}
             - {name: PORTAL_USERS_FILE, value: /var/run/jammy/portal/users.json}
+            {{- with $portal.sessionSecretName }}
+            - name: PORTAL_SESSION_KEY
+              valueFrom:
+                secretKeyRef: {name: {{ . | quote }}, key: PORTAL_SESSION_KEY}
+            {{- end }}
             {{- with $portal.publicStatusURL }}
             - {name: PUBLIC_STATUS_URL, value: {{ . | quote }}}
             {{- end }}

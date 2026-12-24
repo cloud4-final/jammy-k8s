@@ -77,6 +77,8 @@ instruction-api:
 
 operator-dashboard:
   enabled: false
+  sessionSecretName: ""
+  assetSitesConfigMapName: ""
   image: "" # Optional version or digest override for this service.
   replicas: 1
   spread: false
@@ -314,6 +316,7 @@ portalWeb:
   imagePullPolicy: IfNotPresent
   nodeSelector: {}
   secretName: jammy-platform-portal-web
+  sessionSecretName: ""
   # Optional public incident status receiver and map data ConfigMap.
   publicStatusURL: ""
   operatorConsoleURL: ""

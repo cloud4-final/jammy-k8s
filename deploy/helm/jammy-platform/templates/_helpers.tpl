@@ -96,7 +96,7 @@ tolerations:
 {{- end -}}
 
 {{- define "jammy.validateSecretEnv" -}}
-{{- range $key := list "DATABASE_URL" "HMAC_KEYS" "DASHBOARD_USERS" "DASHBOARD_HMAC_SECRET" "NATS_CREDS" "AWS_ACCESS_KEY_ID" "AWS_SECRET_ACCESS_KEY" "AWS_SESSION_TOKEN" "S3_PRIMARY_ACCESS_KEY_ID" "S3_PRIMARY_SECRET_ACCESS_KEY" }}
+{{- range $key := list "DATABASE_URL" "HMAC_KEYS" "DASHBOARD_USERS" "DASHBOARD_HMAC_SECRET" "DASHBOARD_SESSION_KEY" "NATS_CREDS" "AWS_ACCESS_KEY_ID" "AWS_SECRET_ACCESS_KEY" "AWS_SESSION_TOKEN" "S3_PRIMARY_ACCESS_KEY_ID" "S3_PRIMARY_SECRET_ACCESS_KEY" }}
   {{- if hasKey $.env $key }}
     {{- fail (printf "%s.env.%s must be supplied through a Secret" $.service $key) }}
   {{- end }}
@@ -363,6 +363,9 @@ credential_process = {{ if .useSystemTrust }}AWS_CA_BUNDLE= {{ end }}{{ .helperP
   {{- $_ := set $env "INSTRUCTION_API_URL" (printf "http://%s:%s" $upstream $httpPort) }}
   {{- $_ := set $env "DASHBOARD_USERS_FILE" "/var/run/jammy/dashboard/users.json" }}
   {{- $_ := set $env "DASHBOARD_HMAC_SECRET_FILE" "/var/run/jammy/dashboard/hmac-secret" }}
+  {{- if $app.assetSitesConfigMapName }}
+    {{- $_ := set $env "DASHBOARD_ASSET_SITES_FILE" "/var/run/jammy/dashboard-sites/plants.json" }}
+  {{- end }}
 {{- end }}
 {{- $stageDir := "" -}}
 {{- if eq $svc "archiver" }}
@@ -640,6 +643,9 @@ spec:
             {{- if $database }}
             {{- include "jammy.secretEnv" (dict "key" "DATABASE_URL" "global" $global) | nindent 12 }}
             {{- end }}
+            {{- if and $dashboard $app.sessionSecretName }}
+            {{- include "jammy.secretEnv" (dict "key" "DASHBOARD_SESSION_KEY" "global" $global "secretName" $app.sessionSecretName) | nindent 12 }}
+            {{- end }}
             {{- if and $nats $natsUrlSecretKey }}
             {{- include "jammy.secretEnv" (dict "envKey" "NATS_URL" "key" $natsUrlSecretKey "global" $global) | nindent 12 }}
             {{- end }}
@@ -673,6 +679,9 @@ spec:
             {{- end }}
             {{- if $dashboard }}
             - {name: dashboard, mountPath: /var/run/jammy/dashboard, readOnly: true}
+            {{- if $app.assetSitesConfigMapName }}
+            - {name: dashboard-sites, mountPath: /var/run/jammy/dashboard-sites, readOnly: true}
+            {{- end }}
             {{- end }}
             {{- if $natsCreds }}
             - {name: nats, mountPath: /var/run/jammy/nats, readOnly: true}
@@ -712,6 +721,13 @@ spec:
             items:
               - {key: DASHBOARD_USERS, path: users.json}
               - {key: DASHBOARD_HMAC_SECRET, path: hmac-secret}
+        {{- with $app.assetSitesConfigMapName }}
+        - name: dashboard-sites
+          configMap:
+            name: {{ . | quote }}
+            optional: true
+            items: [{key: plants.json, path: plants.json}]
+        {{- end }}
         {{- end }}
         {{- if $natsCreds }}
         - name: nats
