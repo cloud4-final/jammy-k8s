@@ -33,6 +33,8 @@ spec:
       image: ghcr.io/cloud4-final/jammy-application/instruction-api:0.1.0-9b472d4
     operator-dashboard:
       image: ghcr.io/cloud4-final/jammy-application/operator-dashboard:0.1.0-d5b32c9
+    ingest:
+      image: ghcr.io/cloud4-final/jammy-application/ingest-go:0.1.0-744e450
   install:
     serverSideApply: false
     disableTakeOwnership: true
