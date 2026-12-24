@@ -37,6 +37,12 @@ spec:
       image: ghcr.io/cloud4-final/jammy-application/ingest-go:0.1.0-744e450
     processor:
       image: ghcr.io/cloud4-final/jammy-application/processor-go:0.1.0-744e450
+    archiver:
+      aws:
+        rolesAnywhere:
+          image: ghcr.io/cloud4-final/jammy-application/archiver-go@sha256:c070f0391f103922cba58e6a44d3a8683964c8ad1fc7c33ac7af58b0f58615c4
+    portal-publisher:
+      image: ghcr.io/cloud4-final/jammy-application/portal-publisher:0.1.0-744e450
     dispatcher:
       aws:
         rolesAnywhere:
