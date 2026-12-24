@@ -32,6 +32,11 @@ spec:
     migrate:
       image: ghcr.io/cloud4-final/jammy-application/migrate@sha256:69e9b0df778c9b7e2ec0118d55f02a7a2dac5800b4fc33add9250d0624217e1d
     dispatcher:
+      env:
+        OTEL_EXPORTER_OTLP_ENDPOINT: http://alloy-otlp.monitoring.svc.cluster.local:4317
+        OTEL_LOGS_EXPORTER: none
+        OTEL_TRACES_SAMPLER: parentbased_traceidratio
+        OTEL_TRACES_SAMPLER_ARG: "0.1"
       aws:
         rolesAnywhere:
           image: ghcr.io/cloud4-final/jammy-application/dispatcher@sha256:80cc99575eafbeb13e391835a709c8779a8af45766bf90c249ef8bd26a176e2f
