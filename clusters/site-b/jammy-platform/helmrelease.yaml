@@ -28,6 +28,9 @@ spec:
   - kind: Secret
     name: jammy-platform-private-values
     valuesKey: values.yaml
+  values:
+    instruction-api:
+      image: ghcr.io/cloud4-final/jammy-application/instruction-api:0.1.0-9b472d4
   install:
     serverSideApply: false
     disableTakeOwnership: true
