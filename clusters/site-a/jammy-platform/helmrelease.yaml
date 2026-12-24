@@ -43,6 +43,11 @@ spec:
       image: ghcr.io/cloud4-final/jammy-application/processor-go:0.1.0-744e450
     instruction-api:
       image: ghcr.io/cloud4-final/jammy-application/instruction-api:0.1.0-9b472d4
+      env:
+        OTEL_EXPORTER_OTLP_ENDPOINT: http://alloy-otlp.monitoring.svc.cluster.local:4317
+        OTEL_LOGS_EXPORTER: none
+        OTEL_TRACES_SAMPLER: parentbased_traceidratio
+        OTEL_TRACES_SAMPLER_ARG: "0.1"
     operator-dashboard:
       image: ghcr.io/cloud4-final/jammy-application/operator-dashboard:0.1.0-d5b32c9
       env:
