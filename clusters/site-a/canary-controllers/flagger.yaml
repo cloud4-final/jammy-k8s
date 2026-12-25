@@ -39,6 +39,9 @@ spec:
     # Revisit before a Canary targets an operating workload (P3).
     configTracking:
       enabled: false
+    # The in-namespace Role covers Gateway API rollouts without Secret access.
+    rbac:
+      create: false
     nodeSelector:
       jammy.io/role: infra
     tolerations:

@@ -3,6 +3,7 @@ kind: Kustomization
 resources:
   - envoy-gateway.yaml
   - flagger.yaml
+  - flagger-rbac.yaml
   - loadtester-auth.sops.yaml
 configMapGenerator:
   - name: rollout-checks
