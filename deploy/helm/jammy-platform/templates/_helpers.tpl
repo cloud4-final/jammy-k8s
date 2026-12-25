@@ -105,6 +105,7 @@ tolerations:
 
 {{- define "jammy.httpPort" -}}8080{{- end -}}
 {{- define "jammy.adminPort" -}}9090{{- end -}}
+{{- define "jammy.portalCopyPort" -}}8081{{- end -}}
 
 {{- define "jammy.serviceCapabilities" -}}
 {{- $services := dict
@@ -398,6 +399,9 @@ credential_process = {{ if .useSystemTrust }}AWS_CA_BUNDLE= {{ end }}{{ .helperP
     {{- $_ := unset $env (printf "%s_FILE" $key) }}
   {{- end }}
 {{- end }}
+{{- if and (eq $svc "portal-publisher") $root.Values.portalWeb.awsCopyFallback }}
+  {{- $_ := set $env "PORTAL_RELAY_ADDR" (printf "0.0.0.0:%s" (include "jammy.portalCopyPort" $root)) }}
+{{- end }}
 {{- if $awsPortal }}
   {{- if not $awsRolesAnywhere }}
     {{- fail "portal-publisher.awsPortal requires portal-publisher.aws.rolesAnywhere.enabled" }}
@@ -612,6 +616,9 @@ spec:
           ports:
             {{- if $http }}
             - {name: http, containerPort: {{ $httpPort }}}
+            {{- end }}
+            {{- if and (eq $svc "portal-publisher") $root.Values.portalWeb.awsCopyFallback }}
+            - {name: portal-copy, containerPort: {{ include "jammy.portalCopyPort" $root }}}
             {{- end }}
             - {name: admin, containerPort: {{ $adminPort }}}
           readinessProbe:
