@@ -14,7 +14,7 @@ spec:
         kind: HelmRepository
         name: autoscaler
         namespace: flux-system
-  # 추천값만 수집한다. updater와 admission controller는 배포하지 않는다.
+  # Keep the processor VPA in Off mode while checking controller readiness.
   values:
     recommender:
       enabled: true
@@ -31,6 +31,33 @@ spec:
         limits:
           memory: 500Mi
     updater:
-      enabled: false
+      enabled: true
+      replicas: 1
+      podDisruptionBudget:
+        enabled: false
+      nodeSelector:
+        jammy.io/role: app
+      extraArgs:
+        - --vpa-object-namespace=jammy
+        - --eviction-tolerance=0.25
+        - --min-replicas=4
+        - --in-place-skip-disruption-budget=false
+      resources:
+        requests: {cpu: 50m, memory: 100Mi}
+        limits: {memory: 300Mi}
     admissionController:
-      enabled: false
+      enabled: true
+      replicas: 2
+      nodeSelector:
+        jammy.io/role: app
+      extraArgs:
+        - --vpa-object-namespace=jammy
+      resources:
+        requests: {cpu: 50m, memory: 100Mi}
+        limits: {memory: 300Mi}
+      mutatingWebhookConfiguration:
+        failurePolicy: Ignore
+        timeoutSeconds: 5
+        namespaceSelector:
+          matchLabels:
+            kubernetes.io/metadata.name: jammy
