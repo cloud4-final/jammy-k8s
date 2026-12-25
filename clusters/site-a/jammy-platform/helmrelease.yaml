@@ -54,14 +54,14 @@ spec:
         OTEL_TRACES_SAMPLER: parentbased_traceidratio
         OTEL_TRACES_SAMPLER_ARG: "0.1"
     operator-dashboard:
-      image: ghcr.io/cloud4-final/jammy-application/operator-dashboard@sha256:2e0d3465510f80ae412fef464b69e6f90fe587b7ac5f787816fa5334516bcc52
+      image: ghcr.io/cloud4-final/jammy-application/operator-dashboard@sha256:5ab1a19368f36b5c999b93569b9a4f509e5c018919c2238a2f4170b6332c7730
       sessionSecretName: jammy-portal-sessions
       assetSitesConfigMapName: portal-asset-locations
       env:
         BUSINESS_PORTAL_URL: http://127.0.0.1:18082
         RECOVERY_CENTER_ORIGIN: http://127.0.0.1:18087
     portalWeb:
-      image: ghcr.io/cloud4-final/jammy-application/portal-web@sha256:9362880452f238be948f1fd0c135b0b40ba2af02a2d2cb89a9c1b1aedc73b289
+      image: ghcr.io/cloud4-final/jammy-application/portal-web@sha256:940461cc7b7222dd264abf57cf7d0121ba961ef23f0624e06562136f0beeac4d
       awsCopyFallback: true
       publicStatusProbeTenant: tenant-test
       operatorConsoleURL: http://127.0.0.1:18081
