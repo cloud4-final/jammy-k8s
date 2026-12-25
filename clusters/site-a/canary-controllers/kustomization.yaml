@@ -4,6 +4,7 @@ resources:
   - envoy-gateway.yaml
   - flagger.yaml
   - flagger-rbac.yaml
+  - portal-gateway.yaml
   - loadtester-auth.sops.yaml
 configMapGenerator:
   - name: rollout-checks
