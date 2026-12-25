@@ -1,0 +1,70 @@
+suite: portal AWS metering copy
+templates:
+  - portal-copy.yaml
+  - portal-web.yaml
+  - deployment-app.yaml
+values:
+  - ../values-mvp.yaml
+  - site-values.yaml
+tests:
+  - it: does not create relay access by default
+    template: portal-copy.yaml
+    asserts:
+      - hasDocuments:
+          count: 0
+  - it: rejects relay configuration without AWS publishing
+    template: portal-copy.yaml
+    set:
+      portalWeb.enabled: true
+      portalWeb.awsCopyFallback: true
+    asserts:
+      - failedTemplate:
+          errorMessage: portalWeb.awsCopyFallback requires enabled portal-web and portal-publisher with AWS publishing
+  - it: exposes the relay by ClusterIP
+    template: portal-copy.yaml
+    documentSelector:
+      path: kind
+      value: Service
+    set: &relayValues
+      portalWeb.enabled: true
+      portalWeb.awsCopyFallback: true
+      portal-publisher.awsPortal.enabled: true
+      portal-publisher.awsPortal.bucket: jammy-hybrid-portal-2026
+      portal-publisher.awsPortal.region: ap-northeast-2
+      portal-publisher.awsPortal.leaseTable: jammy-lease
+      portal-publisher.awsPortal.leaseHolder: A
+      portal-publisher.aws.rolesAnywhere.enabled: true
+      portal-publisher.aws.rolesAnywhere.image: ghcr.io/example/portal-publisher@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+      portal-publisher.aws.rolesAnywhere.region: ap-northeast-2
+      portal-publisher.aws.rolesAnywhere.trustAnchorArn: arn:aws:rolesanywhere:ap-northeast-2:000000000000:trust-anchor/example-anchor
+      portal-publisher.aws.rolesAnywhere.profileArn: arn:aws:rolesanywhere:ap-northeast-2:000000000000:profile/example-profile
+      portal-publisher.aws.rolesAnywhere.roleArn: arn:aws:iam::000000000000:role/jammy-portal-publisher-a
+    asserts:
+      - equal:
+          path: spec.type
+          value: ClusterIP
+      - equal:
+          path: spec.ports[0]
+          value: {name: portal-copy, protocol: TCP, port: 8081, targetPort: portal-copy}
+  - it: allows only this release's portal-web to read the relay
+    template: portal-copy.yaml
+    documentSelector:
+      path: kind
+      value: NetworkPolicy
+    set: *relayValues
+    asserts:
+      - equal:
+          path: spec.podSelector.matchLabels["app.kubernetes.io/component"]
+          value: portal-publisher
+      - lengthEqual:
+          path: spec.ingress
+          count: 1
+      - lengthEqual:
+          path: spec.ingress[0].from
+          count: 1
+      - equal:
+          path: spec.ingress[0].from[0].podSelector.matchLabels["app.kubernetes.io/component"]
+          value: portal-web
+      - equal:
+          path: spec.ingress[0].ports
+          value: [{port: portal-copy, protocol: TCP}]

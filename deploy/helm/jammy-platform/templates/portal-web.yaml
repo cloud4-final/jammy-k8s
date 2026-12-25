@@ -114,6 +114,10 @@ spec:
             {{- with $portal.publicStatusProbeTenant }}
             - {name: PORTAL_STATUS_PROBE_TENANT, value: {{ . | quote }}}
             {{- end }}
+            {{- if $portal.awsCopyFallback }}
+            - name: PORTAL_COPY_URL
+              value: {{ printf "http://%s.%s.svc:%s" (include "jammy.name" (dict "root" . "component" "portal-copy")) (include "jammy.namespace" .) (include "jammy.portalCopyPort" .) | quote }}
+            {{- end }}
             {{- with $portal.operatorConsoleURL }}
             - {name: OPERATOR_CONSOLE_URL, value: {{ . | quote }}}
             {{- end }}

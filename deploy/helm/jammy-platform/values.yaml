@@ -320,6 +320,7 @@ portalWeb:
   # Optional public incident status receiver and map data ConfigMap.
   publicStatusURL: ""
   publicStatusProbeTenant: "" # Existing synthetic tenant with continuous metering.
+  awsCopyFallback: false # Serve metering through the in-cluster publisher relay when Garage is down.
   operatorConsoleURL: ""
   assetSitesConfigMapName: ""
   reports:
