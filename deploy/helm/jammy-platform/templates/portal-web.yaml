@@ -111,6 +111,9 @@ spec:
             {{- with $portal.publicStatusURL }}
             - {name: PUBLIC_STATUS_URL, value: {{ . | quote }}}
             {{- end }}
+            {{- with $portal.publicStatusProbeTenant }}
+            - {name: PORTAL_STATUS_PROBE_TENANT, value: {{ . | quote }}}
+            {{- end }}
             {{- with $portal.operatorConsoleURL }}
             - {name: OPERATOR_CONSOLE_URL, value: {{ . | quote }}}
             {{- end }}
