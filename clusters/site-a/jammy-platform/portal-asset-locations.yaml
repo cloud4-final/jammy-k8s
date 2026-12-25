@@ -6,8 +6,10 @@ metadata:
 data:
   plants.json: |
     {
-      "plant-test-01": {"name": "시험 위치 (강원)", "lat": 37.75, "lon": 128.2},
-      "plant-test-02": {"name": "시험 위치 (충남)", "lat": 36.55, "lon": 126.9},
-      "plant-test-03": {"name": "시험 위치 (경북)", "lat": 36.2, "lon": 128.8},
-      "pv-smoke-01": {"name": "시험 위치 (전남)", "lat": 34.85, "lon": 126.95}
+      "plant-test-01": {"name": "강원 태양광", "lat": 37.75, "lon": 128.2, "kind": "solar", "test_location": true},
+      "plant-test-02": {"name": "충남 태양광", "lat": 36.55, "lon": 126.9, "kind": "solar", "test_location": true},
+      "plant-test-03": {"name": "경북 태양광", "lat": 36.2, "lon": 128.8, "kind": "solar", "test_location": true},
+      "pv-smoke-01": {"name": "전남 태양광", "lat": 34.85, "lon": 126.95, "kind": "solar", "test_location": true},
+      "ess-test-01": {"name": "경기 성남 ESS", "lat": 37.37, "lon": 127.10, "kind": "ess", "test_location": true},
+      "dc-test-01": {"name": "대전 유성 데이터센터", "lat": 36.35, "lon": 127.38, "kind": "datacenter", "test_location": true}
     }
