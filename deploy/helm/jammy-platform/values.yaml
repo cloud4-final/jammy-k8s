@@ -319,6 +319,7 @@ portalWeb:
   sessionSecretName: ""
   # Optional public incident status receiver and map data ConfigMap.
   publicStatusURL: ""
+  publicStatusProbeTenant: "" # Existing synthetic tenant with continuous metering.
   operatorConsoleURL: ""
   assetSitesConfigMapName: ""
   reports:

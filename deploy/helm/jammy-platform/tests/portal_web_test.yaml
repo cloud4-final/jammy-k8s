@@ -80,6 +80,15 @@ tests:
               name: portal-asset-locations
               optional: true
               items: [{key: plants.json, path: plants.json}]
+  - it: passes the configured public status probe tenant
+    documentIndex: 0
+    set:
+      portalWeb.publicStatusProbeTenant: tenant-test
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: PORTAL_STATUS_PROBE_TENANT, value: tenant-test}
+          any: true
   - it: takes its own session key when configured
     documentIndex: 0
     set:
