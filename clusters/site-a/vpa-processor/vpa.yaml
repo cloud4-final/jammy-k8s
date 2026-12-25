@@ -9,4 +9,12 @@ spec:
     kind: Deployment
     name: jammy-platform-processor
   updatePolicy:
-    updateMode: "Off"
+    updateMode: InPlaceOrRecreate
+    minReplicas: 4
+  resourcePolicy:
+    containerPolicies:
+      - containerName: processor
+        controlledResources: [cpu, memory]
+        controlledValues: RequestsOnly
+        minAllowed: {cpu: 100m, memory: 256Mi}
+        maxAllowed: {cpu: 500m, memory: 512Mi}
