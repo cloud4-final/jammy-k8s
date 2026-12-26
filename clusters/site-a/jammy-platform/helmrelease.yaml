@@ -45,7 +45,7 @@ spec:
     archiver:
       image: ghcr.io/cloud4-final/jammy-application/archiver-go@sha256:db61683b0e7041f78d1ab716e09dfd19236f2f9afff70df659ce21b7b0312acb
     processor:
-      image: ghcr.io/cloud4-final/jammy-application/processor-go@sha256:cca95ee23ca4cd494f19c7999139895d8d002c01d3d55d766bc9ed4a050d88ac
+      image: ghcr.io/cloud4-final/jammy-application/processor-go@sha256:c6ec24ec28d6e92075c9557c9729824bd0ede4f859d880629bb82aaf594cf783
     instruction-api:
       image: ghcr.io/cloud4-final/jammy-application/instruction-api:0.1.0-9b472d4
       env:
