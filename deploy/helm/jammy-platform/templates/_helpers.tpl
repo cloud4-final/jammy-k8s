@@ -137,9 +137,9 @@ credential_process = {{ if .useSystemTrust }}AWS_CA_BUNDLE= {{ end }}{{ .helperP
 {{- $capabilities := include "jammy.serviceCapabilities" $svc | fromJson -}}
 {{- $pipeline := $capabilities.pipeline -}}
 {{- $jetstream := and $pipeline (eq $global.pipelineMode "jetstream") -}}
-{{- /* Ingest reads the site lease from the database only when its lease gate is on. instances[].env overrides ingest.env per instance. */ -}}
+{{- /* Ingest reads the site lease when either lease gate is on. Instance env wins over ingest.env. */ -}}
 {{- $mergedEnv := mergeOverwrite (deepCopy $app.env) (default dict .instanceEnv) -}}
-{{- $leaseGate := and (eq $svc "ingest") (eq (toString $mergedEnv.INGEST_LEASE_GATE) "true") -}}
+{{- $leaseGate := and (eq $svc "ingest") (or (eq (toString $mergedEnv.INGEST_LEASE_GATE) "true") (eq (toString $mergedEnv.INGEST_FLEX_ACTIVE_LEASE) "true")) -}}
 {{- $database := or $capabilities.database (and $pipeline (not $jetstream)) $leaseGate -}}
 {{- $awsPortal := and (eq $svc "portal-publisher") (default false (get (default dict $app.awsPortal) "enabled")) -}}
 {{- $awsPortalOnly := and $awsPortal (default false (get (default dict $app.awsPortal) "awsOnly")) -}}

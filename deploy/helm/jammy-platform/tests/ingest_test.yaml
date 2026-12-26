@@ -349,6 +349,23 @@ tests:
           path: spec.template.spec.containers[0].env
           content: {name: DATABASE_URL}
           any: true
+  - it: gives the flex lease gate access to the existing database secret
+    set:
+      ingest.env.INGEST_FLEX_ACTIVE_LEASE: "true"
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: DATABASE_URL
+            valueFrom:
+              secretKeyRef:
+                name: jammy-platform-test
+                key: DATABASE_URL
+        documentIndex: 0
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: INGEST_FLEX_ACTIVE_LEASE, value: "true"}
+        documentIndex: 0
   - it: enables the lease gate and database secret for one instance only
     set:
       ingest.instances:
