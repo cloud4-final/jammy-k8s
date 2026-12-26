@@ -371,6 +371,10 @@ credential_process = {{ if .useSystemTrust }}AWS_CA_BUNDLE= {{ end }}{{ .helperP
     {{- $_ := set $env "DASHBOARD_OPENMETADATA_PASSWORD_FILE" "/var/run/jammy/settlement-lineage/password" }}
     {{- $_ := set $env "SSL_CERT_FILE" "/var/run/jammy/settlement-lineage/ca-bundle.pem" }}
   {{- end }}
+  {{- if $app.flexScheduleSecretName }}
+    {{- $_ := set $env "DASHBOARD_FLEX_TOKEN_FILE" "/var/run/jammy/flex-schedules/token" }}
+    {{- $_ := set $env "SSL_CERT_FILE" "/var/run/jammy/flex-schedules/ca-bundle.pem" }}
+  {{- end }}
 {{- end }}
 {{- $stageDir := "" -}}
 {{- if eq $svc "archiver" }}
@@ -696,6 +700,9 @@ spec:
             {{- if $app.settlementLineageSecretName }}
             - {name: settlement-lineage, mountPath: /var/run/jammy/settlement-lineage, readOnly: true}
             {{- end }}
+            {{- if $app.flexScheduleSecretName }}
+            - {name: flex-schedules, mountPath: /var/run/jammy/flex-schedules, readOnly: true}
+            {{- end }}
             {{- end }}
             {{- if $natsCreds }}
             - {name: nats, mountPath: /var/run/jammy/nats, readOnly: true}
@@ -748,6 +755,14 @@ spec:
             secretName: {{ . | quote }}
             items:
               - {key: password, path: password}
+              - {key: ca-bundle.pem, path: ca-bundle.pem}
+        {{- end }}
+        {{- with $app.flexScheduleSecretName }}
+        - name: flex-schedules
+          secret:
+            secretName: {{ . | quote }}
+            items:
+              - {key: token, path: token}
               - {key: ca-bundle.pem, path: ca-bundle.pem}
         {{- end }}
         {{- end }}
