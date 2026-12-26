@@ -10,4 +10,4 @@ spec:
   interval: 10m
   url: https://github.com/cloud4-final/jammy-k8s
   ref:
-    commit: 4a6c330fe96eb113c13ea81c0d01109a79917c94
+    commit: 4c20996120e61948a6fecc6c01b5fa4568ac7287
