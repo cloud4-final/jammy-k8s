@@ -8,8 +8,13 @@ resources:
 - portal-asset-locations.yaml
 - portal-sessions.sops.yaml
 - settlement-lineage-relay.yaml
+- flex-schedule-relay.yaml
 configMapGenerator:
 - name: jammy-settlement-lineage-relay
   namespace: jammy
   files:
   - settlement_lineage_relay.py
+- name: jammy-flex-schedule-relay
+  namespace: jammy
+  files:
+  - flex_schedule_relay.py

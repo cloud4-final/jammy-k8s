@@ -80,6 +80,7 @@ operator-dashboard:
   sessionSecretName: ""
   assetSitesConfigMapName: ""
   settlementLineageSecretName: ""
+  flexScheduleSecretName: ""
   image: "" # Optional version or digest override for this service.
   replicas: 1
   spread: false
