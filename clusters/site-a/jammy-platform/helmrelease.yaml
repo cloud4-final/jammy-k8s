@@ -54,12 +54,15 @@ spec:
         OTEL_TRACES_SAMPLER: parentbased_traceidratio
         OTEL_TRACES_SAMPLER_ARG: "0.1"
     operator-dashboard:
-      image: ghcr.io/cloud4-final/jammy-application/operator-dashboard@sha256:5ab1a19368f36b5c999b93569b9a4f509e5c018919c2238a2f4170b6332c7730
+      image: ghcr.io/cloud4-final/jammy-application/operator-dashboard@sha256:4b070509dd0215676180cdd60fc6b65430d149fe2369f12fb7fb7121bd134260
       sessionSecretName: jammy-portal-sessions
       assetSitesConfigMapName: portal-asset-locations
+      settlementLineageSecretName: jammy-settlement-lineage-reader
       env:
         BUSINESS_PORTAL_URL: http://127.0.0.1:18082
         RECOVERY_CENTER_ORIGIN: http://127.0.0.1:18087
+        DASHBOARD_OPENMETADATA_ORIGIN: https://jammy-settlement-lineage-relay.jammy.svc.cluster.local:8443
+        DASHBOARD_OPENMETADATA_EMAIL: jammy-settlement-mcp-reader@jammy.invalid
     portalWeb:
       image: ghcr.io/cloud4-final/jammy-application/portal-web@sha256:748499931a7d7847b18d01a6e85e7e09c67a2a2a78ee0b4b38085b72bfe6b036
       awsCopyFallback: true
