@@ -61,7 +61,7 @@ spec:
         BUSINESS_PORTAL_URL: http://127.0.0.1:18082
         RECOVERY_CENTER_ORIGIN: http://127.0.0.1:18087
     portalWeb:
-      image: ghcr.io/cloud4-final/jammy-application/portal-web@sha256:940461cc7b7222dd264abf57cf7d0121ba961ef23f0624e06562136f0beeac4d
+      image: ghcr.io/cloud4-final/jammy-application/portal-web@sha256:748499931a7d7847b18d01a6e85e7e09c67a2a2a78ee0b4b38085b72bfe6b036
       awsCopyFallback: true
       publicStatusProbeTenant: tenant-test
       operatorConsoleURL: http://127.0.0.1:18081
