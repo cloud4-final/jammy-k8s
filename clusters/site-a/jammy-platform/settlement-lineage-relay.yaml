@@ -1,0 +1,105 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: jammy-settlement-lineage-relay
+  namespace: jammy
+spec:
+  selector:
+    app.kubernetes.io/name: jammy-settlement-lineage-relay
+  ports:
+  - name: https
+    port: 8443
+    targetPort: https
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: jammy-settlement-lineage-relay
+  namespace: jammy
+spec:
+  # Enable after the approved socket and TLS Secret are present.
+  replicas: 0
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: jammy-settlement-lineage-relay
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: jammy-settlement-lineage-relay
+    spec:
+      automountServiceAccountToken: false
+      nodeSelector:
+        kubernetes.io/hostname: cp-a1
+      securityContext:
+        runAsUser: 1001
+        fsGroup: 1001
+        runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+      - name: relay
+        image: docker.io/library/python@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016
+        command: [python, -B, /opt/relay/settlement_lineage_relay.py]
+        ports:
+        - name: https
+          containerPort: 8443
+        readinessProbe:
+          httpGet:
+            scheme: HTTPS
+            port: https
+            path: /healthz
+        securityContext:
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities:
+            drop: [ALL]
+        resources:
+          requests:
+            cpu: 10m
+            memory: 20Mi
+          limits:
+            cpu: 150m
+            memory: 64Mi
+        volumeMounts:
+        - name: program
+          mountPath: /opt/relay
+          readOnly: true
+        - name: transport
+          mountPath: /transport
+          readOnly: true
+        - name: tls
+          mountPath: /tls
+          readOnly: true
+      volumes:
+      - name: program
+        configMap:
+          name: jammy-settlement-lineage-relay
+      - name: transport
+        hostPath:
+          path: /home/daji/.local/share/jammy-operator-lineage
+          type: Directory
+      - name: tls
+        secret:
+          secretName: jammy-settlement-lineage-relay-tls
+          defaultMode: 0440
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: jammy-settlement-lineage-relay
+  namespace: jammy
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: jammy-settlement-lineage-relay
+  policyTypes: [Ingress, Egress]
+  ingress:
+  - from:
+    - podSelector:
+        matchLabels:
+          app.kubernetes.io/name: jammy-platform
+          app.kubernetes.io/instance: jammy-platform
+          app.kubernetes.io/component: operator-dashboard
+    ports:
+    - port: 8443
+      protocol: TCP
