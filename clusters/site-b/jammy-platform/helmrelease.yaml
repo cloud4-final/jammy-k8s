@@ -35,7 +35,9 @@ spec:
       image: ghcr.io/cloud4-final/jammy-application/operator-dashboard:0.1.0-13c53d8
       assetSitesConfigMapName: portal-asset-locations
     ingest:
-      image: ghcr.io/cloud4-final/jammy-application/ingest-go@sha256:86681ee62593bb238b5f733c92042df3a72759903eec2da8e3c5721e98cb7983
+      image: ghcr.io/cloud4-final/jammy-application/ingest-go@sha256:77d42819059713327a765445155c50282136e2e02b7fae9c9de979397ada98bb
+      env:
+        INGEST_FLEX_ACTIVE_LEASE: "true"
     processor:
       image: ghcr.io/cloud4-final/jammy-application/processor-go@sha256:28a2917d8e873af6cb334cd5b262eda7e41d2d66f0c335eeac1b67ebe8e24d7b
     archiver:
