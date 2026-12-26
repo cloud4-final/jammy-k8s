@@ -30,7 +30,7 @@ spec:
     valuesKey: values.yaml
   values:
     migrate:
-      image: ghcr.io/cloud4-final/jammy-application/migrate@sha256:f30f057380797bfe6cd1ea3243334cc64d81c59e346f308fa34e3b90245734a7
+      image: ghcr.io/cloud4-final/jammy-application/migrate@sha256:ad7b4c684a146d5c64f442e598b75684c67c0ae9b96887b74a5940bb110eca38
     dispatcher:
       env:
         OTEL_EXPORTER_OTLP_ENDPOINT: http://alloy-otlp.monitoring.svc.cluster.local:4317
@@ -45,7 +45,7 @@ spec:
     archiver:
       image: ghcr.io/cloud4-final/jammy-application/archiver-go@sha256:db61683b0e7041f78d1ab716e09dfd19236f2f9afff70df659ce21b7b0312acb
     processor:
-      image: ghcr.io/cloud4-final/jammy-application/processor-go@sha256:28a2917d8e873af6cb334cd5b262eda7e41d2d66f0c335eeac1b67ebe8e24d7b
+      image: ghcr.io/cloud4-final/jammy-application/processor-go@sha256:cca95ee23ca4cd494f19c7999139895d8d002c01d3d55d766bc9ed4a050d88ac
     instruction-api:
       image: ghcr.io/cloud4-final/jammy-application/instruction-api:0.1.0-9b472d4
       env:
