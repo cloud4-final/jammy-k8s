@@ -79,6 +79,7 @@ operator-dashboard:
   enabled: false
   sessionSecretName: ""
   assetSitesConfigMapName: ""
+  settlementLineageSecretName: ""
   image: "" # Optional version or digest override for this service.
   replicas: 1
   spread: false

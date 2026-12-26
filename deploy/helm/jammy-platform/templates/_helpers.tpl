@@ -367,6 +367,10 @@ credential_process = {{ if .useSystemTrust }}AWS_CA_BUNDLE= {{ end }}{{ .helperP
   {{- if $app.assetSitesConfigMapName }}
     {{- $_ := set $env "DASHBOARD_ASSET_SITES_FILE" "/var/run/jammy/dashboard-sites/plants.json" }}
   {{- end }}
+  {{- if $app.settlementLineageSecretName }}
+    {{- $_ := set $env "DASHBOARD_OPENMETADATA_PASSWORD_FILE" "/var/run/jammy/settlement-lineage/password" }}
+    {{- $_ := set $env "SSL_CERT_FILE" "/var/run/jammy/settlement-lineage/ca-bundle.pem" }}
+  {{- end }}
 {{- end }}
 {{- $stageDir := "" -}}
 {{- if eq $svc "archiver" }}
@@ -689,6 +693,9 @@ spec:
             {{- if $app.assetSitesConfigMapName }}
             - {name: dashboard-sites, mountPath: /var/run/jammy/dashboard-sites, readOnly: true}
             {{- end }}
+            {{- if $app.settlementLineageSecretName }}
+            - {name: settlement-lineage, mountPath: /var/run/jammy/settlement-lineage, readOnly: true}
+            {{- end }}
             {{- end }}
             {{- if $natsCreds }}
             - {name: nats, mountPath: /var/run/jammy/nats, readOnly: true}
@@ -734,6 +741,14 @@ spec:
             name: {{ . | quote }}
             optional: true
             items: [{key: plants.json, path: plants.json}]
+        {{- end }}
+        {{- with $app.settlementLineageSecretName }}
+        - name: settlement-lineage
+          secret:
+            secretName: {{ . | quote }}
+            items:
+              - {key: password, path: password}
+              - {key: ca-bundle.pem, path: ca-bundle.pem}
         {{- end }}
         {{- end }}
         {{- if $natsCreds }}

@@ -17,8 +17,7 @@ metadata:
   name: jammy-settlement-lineage-relay
   namespace: jammy
 spec:
-  # Enable after the approved socket and TLS Secret are present.
-  replicas: 0
+  replicas: 1
   selector:
     matchLabels:
       app.kubernetes.io/name: jammy-settlement-lineage-relay
