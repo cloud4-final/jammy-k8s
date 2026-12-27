@@ -66,7 +66,7 @@ spec:
         DASHBOARD_FLEX_ORIGIN: https://jammy-flex-schedule-relay.jammy.svc.cluster.local:8443
         DASHBOARD_OPENMETADATA_EMAIL: jammy-settlement-mcp-reader@jammy.invalid
     portalWeb:
-      image: ghcr.io/cloud4-final/jammy-application/portal-web@sha256:748499931a7d7847b18d01a6e85e7e09c67a2a2a78ee0b4b38085b72bfe6b036
+      image: ghcr.io/cloud4-final/jammy-application/portal-web@sha256:11c13d3f94c04ba06949fe8a63bbf5a7a98edb911f88e1820c1bbd898c2ac201
       awsCopyFallback: true
       publicStatusProbeTenant: tenant-test
       operatorConsoleURL: http://127.0.0.1:18081
