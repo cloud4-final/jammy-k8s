@@ -54,7 +54,7 @@ spec:
         OTEL_TRACES_SAMPLER: parentbased_traceidratio
         OTEL_TRACES_SAMPLER_ARG: "0.1"
     operator-dashboard:
-      image: ghcr.io/cloud4-final/jammy-application/operator-dashboard@sha256:67605414716ab48cb2311936c0146b4f986e2d8c147d9aa3370c147ae4282551
+      image: ghcr.io/cloud4-final/jammy-application/operator-dashboard@sha256:c89d885c02b58ddffac00aa35378d29117f8264e2b389bf8654a0a111ef9511e
       sessionSecretName: jammy-portal-sessions
       assetSitesConfigMapName: portal-asset-locations
       settlementLineageSecretName: jammy-settlement-lineage-reader
